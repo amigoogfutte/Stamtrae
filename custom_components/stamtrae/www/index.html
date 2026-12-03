@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Stamtræ">
+<meta name="theme-color" content="#1f3b2c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Stamtræ</title>
+<style>
+  :root{
+    --papir:#f6f1e6; --papir2:#fffbf2; --kant:#e1d5bc; --txt:#2c2a25; --muted:#7c7466;
+    --skov:#1f3b2c; --skov2:#2f6b47; --groen:#3f8f5a; --guld:#c8963e; --guld2:#f2d28b; --rod:#c0503d;
+    --mand:#4f7fd6; --kvinde:#d4628f; --ukendt:#a89c84;
+    --top:env(safe-area-inset-top,0px); --bund:env(safe-area-inset-bottom,0px);
+    --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; background:var(--papir); color:var(--txt); font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  body{ display:flex; flex-direction:column; overflow:hidden; }
+  button{ font:inherit; color:inherit; cursor:pointer; }
+  a{ color:var(--skov2); }
+  .hidden{ display:none !important; }
+  .muted{ color:var(--muted); font-size:13px; }
+  input,select,textarea{ font:inherit; color:var(--txt); background:#fff; border:1px solid var(--kant); border-radius:10px; padding:9px 11px; outline:none; width:100%; }
+  input:focus,select:focus,textarea:focus{ border-color:var(--skov2); box-shadow:0 0 0 3px rgba(47,107,71,.15); }
+  textarea{ min-height:90px; resize:vertical; }
+  label.felt{ display:block; font-size:12.5px; color:var(--muted); margin:10px 0 4px; font-weight:600; letter-spacing:.2px; }
+
+  /* ---------- top ---------- */
+  header{ background:linear-gradient(180deg,#1f3b2c,#244534); color:#f4efe2; padding:calc(8px + var(--top)) 12px 0; flex:none; box-shadow:0 2px 10px rgba(0,0,0,.15); z-index:30; }
+  .toprow{ display:flex; gap:10px; align-items:center; }
+  .logo{ font-family:var(--serif); font-weight:700; font-size:21px; white-space:nowrap; cursor:pointer; user-select:none; display:flex; align-items:center; gap:7px; }
+  .logo svg{ width:26px; height:26px; }
+  .soeg{ flex:1; min-width:0; position:relative; }
+  .soeg input{ background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18); color:#fff; border-radius:12px; padding:8px 12px 8px 34px; }
+  .soeg input::placeholder{ color:rgba(255,255,255,.6); }
+  .soeg .ik{ position:absolute; left:11px; top:50%; transform:translateY(-50%); opacity:.7; pointer-events:none; }
+  .soegRes{ position:absolute; top:calc(100% + 6px); left:0; right:0; background:#fff; color:var(--txt); border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.25); max-height:60vh; overflow:auto; z-index:50; }
+  .soegRes button{ display:flex; gap:10px; align-items:center; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid #f0e9da; padding:9px 12px; }
+  .soegRes button:hover{ background:#f8f3e6; }
+  .ikonknap{ background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.15); border-radius:11px; width:38px; height:38px; display:grid; place-items:center; font-size:18px; flex:none; }
+  nav{ display:flex; gap:2px; margin-top:8px; overflow-x:auto; scrollbar-width:none; }
+  nav::-webkit-scrollbar{ display:none; }
+  nav a{ color:rgba(255,255,255,.75); text-decoration:none; padding:8px 13px 10px; font-weight:600; font-size:14px; white-space:nowrap; border-bottom:3px solid transparent; position:relative; }
+  nav a.aktiv{ color:#fff; border-bottom-color:var(--guld2); }
+  .tael{ display:inline-block; min-width:19px; height:19px; line-height:19px; border-radius:10px; background:var(--guld); color:#fff; font-size:11.5px; text-align:center; padding:0 5px; margin-left:5px; font-weight:700; }
+  .tael.nul{ display:none; }
+  #bar{ font-size:13px; padding:7px 14px; text-align:center; cursor:pointer; flex:none; }
+  #bar.fejl{ background:#f9e1dc; color:#8a2b1b; }
+  #bar.info{ background:#e5f1e8; color:#24543a; }
+
+  main{ flex:1; min-height:0; position:relative; overflow:auto; -webkit-overflow-scrolling:touch; }
+  .side{ max-width:980px; margin:0 auto; padding:16px 14px calc(40px + var(--bund)); }
+  h1,h2,h3{ font-family:var(--serif); font-weight:700; margin:0; }
+  h2{ font-size:22px; }
+  h3{ font-size:17px; margin:18px 0 8px; }
+
+  /* ---------- knapper ---------- */
+  .knap{ display:inline-flex; align-items:center; gap:6px; border:1px solid var(--kant); background:#fff; border-radius:11px; padding:8px 13px; font-weight:600; font-size:14px; white-space:nowrap; }
+  .knap:hover{ background:#fbf7ee; }
+  .knap.prim{ background:var(--skov2); color:#fff; border-color:var(--skov2); }
+  .knap.prim:hover{ background:#285d3d; }
+  .knap.guld{ background:var(--guld); border-color:var(--guld); color:#fff; }
+  .knap.fare{ color:var(--rod); }
+  .knap.lille{ padding:5px 10px; font-size:13px; border-radius:9px; }
+  .knap:disabled{ opacity:.5; cursor:default; }
+  .raekke{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .segment{ display:inline-flex; background:#fff; border:1px solid var(--kant); border-radius:11px; padding:3px; gap:2px; }
+  .segment button{ border:0; background:none; padding:6px 11px; border-radius:8px; font-weight:600; font-size:13.5px; color:var(--muted); }
+  .segment button.aktiv{ background:var(--skov2); color:#fff; }
+
+  /* ---------- træ ---------- */
+  #traeVis{ position:absolute; inset:0; overflow:hidden; touch-action:none; background:linear-gradient(180deg,#cfe6ef 0%,#e8f1e6 45%,#f6f1e6 100%); }
+  #traeVis.klassisk{ background:var(--papir); }
+  #traeSvg{ width:100%; height:100%; display:block; cursor:grab; user-select:none; -webkit-user-select:none; }
+  #traeSvg.traek{ cursor:grabbing; }
+  .vaerktoej{ position:absolute; left:12px; right:12px; top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; pointer-events:none; z-index:5; }
+  .vaerktoej > *{ pointer-events:auto; box-shadow:0 2px 10px rgba(40,30,10,.12); }
+  .zoomknapper{ position:absolute; right:12px; bottom:calc(14px + var(--bund)); display:flex; flex-direction:column; gap:6px; z-index:5; }
+  .zoomknapper button{ width:42px; height:42px; border-radius:12px; border:1px solid var(--kant); background:#fff; font-size:20px; box-shadow:0 2px 10px rgba(40,30,10,.15); }
+  .genvalg{ display:flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--kant); border-radius:11px; padding:5px 10px; font-size:13px; font-weight:600; }
+  .genvalg input{ width:90px; padding:0; accent-color:var(--skov2); }
+  .knude{ cursor:pointer; }
+  .knude:hover .ramme{ stroke-width:6; }
+  .knop{ cursor:pointer; }
+  .knop:hover circle{ stroke-width:3; }
+  @keyframes glod{ 0%,100%{ opacity:.55 } 50%{ opacity:1 } }
+  .glod{ animation:glod 2.2s ease-in-out infinite; }
+  .tomtTrae{ position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:20px; }
+  .tomtTrae .boks{ background:rgba(255,251,242,.95); border:1px solid var(--kant); border-radius:18px; padding:26px; max-width:440px; box-shadow:0 10px 40px rgba(40,30,10,.12); }
+
+  /* ---------- kort/lister ---------- */
+  .kort{ background:var(--papir2); border:1px solid var(--kant); border-radius:16px; padding:14px; margin:10px 0; box-shadow:0 1px 3px rgba(40,30,10,.05); }
+  .personlinje{ display:flex; gap:11px; align-items:center; padding:9px 10px; border-radius:12px; cursor:pointer; }
+  .personlinje:hover{ background:#f3ecdc; }
+  .avatar{ width:40px; height:40px; border-radius:50%; flex:none; display:grid; place-items:center; font-weight:700; color:#fff; font-size:14px; background-size:cover; background-position:center; border:3px solid #fff; box-shadow:0 0 0 2px var(--ukendt); }
+  .avatar.M{ box-shadow:0 0 0 2px var(--mand); background-color:#7a9ad8; }
+  .avatar.K{ box-shadow:0 0 0 2px var(--kvinde); background-color:#d987a7; }
+  .avatar.u{ background-color:#b6aa90; }
+  .avatar.stor{ width:96px; height:96px; font-size:30px; border-width:4px; }
+  .navn{ font-weight:650; }
+  .bogstav{ font-family:var(--serif); font-size:20px; color:var(--skov2); margin:16px 4px 4px; border-bottom:1px solid var(--kant); }
+  .chip{ display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--kant); border-radius:20px; padding:4px 10px 4px 4px; margin:3px; cursor:pointer; font-size:13.5px; }
+  .chip .avatar{ width:26px; height:26px; font-size:10px; border-width:2px; }
+  .chip.tilfoej{ padding:5px 12px; color:var(--skov2); border-style:dashed; font-weight:600; }
+  .chip .x{ margin-left:2px; color:var(--rod); font-weight:700; padding:0 3px; }
+  .maerke{ display:inline-block; font-size:11.5px; font-weight:700; border-radius:7px; padding:2px 7px; background:#efe6d2; color:#6c5a37; }
+  .maerke.wikitree{ background:#e2f1e1; color:#2e6a35; }
+  .maerke.wikidata{ background:#e1ebf7; color:#2a5591; }
+  .maerke.score{ background:#fff3d6; color:#8a6114; }
+  .maerke.hoej{ background:#dff3e6; color:#1f6b3d; }
+
+  /* ---------- forslag ---------- */
+  .forslag h4{ margin:6px 0 8px; font-size:16px; font-weight:600; }
+  .sammenlign{ width:100%; border-collapse:collapse; font-size:14px; margin:6px 0; }
+  .sammenlign th{ text-align:left; font-size:12px; color:var(--muted); font-weight:600; padding:4px 6px; }
+  .sammenlign td{ padding:6px; border-top:1px solid #efe6d2; vertical-align:top; }
+  .sammenlign td:first-child{ color:var(--muted); width:80px; font-size:13px; }
+  .sammenlign .ny{ background:#e3f4e7; border-radius:6px; }
+  .sammenlign .uenig{ background:#fbe9d9; border-radius:6px; }
+  .grunde{ display:flex; flex-wrap:wrap; gap:5px; margin:8px 0; }
+  .grunde span{ font-size:12px; background:#f1ebdc; border-radius:7px; padding:2px 8px; color:#5d5444; }
+  .scorebar{ height:6px; border-radius:4px; background:#eee3cc; overflow:hidden; width:90px; display:inline-block; vertical-align:middle; }
+  .scorebar i{ display:block; height:100%; background:linear-gradient(90deg,var(--guld),var(--groen)); }
+
+  /* ---------- personpanel ---------- */
+  #panel{ position:fixed; z-index:60; background:var(--papir2); box-shadow:-10px 0 40px rgba(30,20,0,.2); overflow:auto; transition:transform .25s ease; }
+  @media (min-width:760px){ #panel{ top:0; right:0; bottom:0; width:420px; transform:translateX(105%); } #panel.aaben{ transform:none; } }
+  @media (max-width:759px){ #panel{ left:0; right:0; bottom:0; max-height:86vh; border-radius:20px 20px 0 0; transform:translateY(105%); padding-bottom:var(--bund); } #panel.aaben{ transform:none; } }
+  .panelTop{ position:sticky; top:0; background:var(--papir2); padding:14px 16px 10px; border-bottom:1px solid var(--kant); z-index:2; display:flex; gap:14px; align-items:center; }
+  .panelIndhold{ padding:4px 16px 24px; }
+  .luk{ position:absolute; right:10px; top:10px; border:0; background:#efe7d6; width:32px; height:32px; border-radius:50%; font-size:16px; }
+  .liv{ display:grid; grid-template-columns:28px 1fr; gap:4px 8px; margin:6px 0; }
+  .liv .ik{ text-align:center; }
+  #slor{ position:fixed; inset:0; background:rgba(20,15,5,.3); z-index:55; }
+
+  /* ---------- dialog ---------- */
+  #dialog{ position:fixed; inset:0; z-index:80; display:grid; place-items:center; background:rgba(20,15,5,.4); padding:12px; }
+  #dialog .boks{ background:var(--papir2); border-radius:18px; width:100%; max-width:560px; max-height:92vh; overflow:auto; padding:18px 18px calc(18px + var(--bund)); box-shadow:0 20px 60px rgba(0,0,0,.3); position:relative; }
+  .to{ display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+  @media (max-width:480px){ .to{ grid-template-columns:1fr; } }
+  .knapper{ display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
+  #toast{ position:fixed; left:50%; bottom:calc(24px + var(--bund)); transform:translateX(-50%); background:#2b2a25; color:#fff; padding:10px 16px; border-radius:12px; z-index:100; font-size:14px; max-width:90vw; text-align:center; box-shadow:0 6px 20px rgba(0,0,0,.25); }
+  .faneblade{ display:flex; gap:4px; border-bottom:1px solid var(--kant); margin:10px 0; }
+  .faneblade button{ border:0; background:none; padding:8px 12px; font-weight:600; color:var(--muted); border-bottom:3px solid transparent; }
+  .faneblade button.aktiv{ color:var(--skov2); border-bottom-color:var(--skov2); }
+  .status{ display:flex; gap:12px; align-items:center; }
+  .spinner{ width:18px; height:18px; border:3px solid #d8ccb0; border-top-color:var(--skov2); border-radius:50%; animation:spin 1s linear infinite; flex:none; }
+  @keyframes spin{ to{ transform:rotate(360deg) } }
+  .tjek{ display:flex; gap:10px; align-items:center; padding:7px 0; }
+  .tjek input{ width:20px; height:20px; accent-color:var(--skov2); flex:none; }
+  .linkgitter{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+  .linkgitter a{ display:block; text-decoration:none; color:var(--txt); background:#fff; border:1px solid var(--kant); border-radius:12px; padding:9px 11px; font-size:13.5px; font-weight:600; }
+  .linkgitter a small{ display:block; color:var(--muted); font-weight:400; font-size:11.5px; }
+  .tom{ text-align:center; color:var(--muted); padding:40px 10px; }
+  .tom .stor{ font-size:44px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="toprow">
+    <div class="logo" id="logo"><svg viewBox="0 0 64 64"><path d="M29 62 L30 40 Q22 38 18 30 Q12 32 8 26 Q4 18 12 14 Q14 4 26 6 Q32 0 40 6 Q52 4 54 14 Q62 18 58 26 Q54 32 46 30 Q42 38 34 40 L35 62Z" fill="#7cc48a"/><path d="M29 62 L30 42 Q26 38 24 32 L27 31 Q29 36 31 38 L32 28 L34 28 L34 38 Q37 35 39 31 L42 32 Q39 38 34 42 L35 62Z" fill="#8a5a36"/></svg><span>Stamtræ</span></div>
+    <div class="soeg"><span class="ik">🔍</span><input id="soeg" type="search" placeholder="Find en person …" autocomplete="off"><div id="soegRes" class="soegRes hidden"></div></div>
+    <button class="ikonknap" id="indstKnap" title="Indstillinger">⚙️</button>
+  </div>
+  <nav id="nav">
+    <a href="#trae" data-r="trae">🌳 Træ</a>
+    <a href="#personer" data-r="personer">👥 Personer</a>
+    <a href="#godkend" data-r="godkend">✅ Godkend<span class="tael nul" id="taelGodkend">0</span></a>
+    <a href="#udforsk" data-r="udforsk">🔎 Udforsk</a>
+    <a href="#historik" data-r="historik">🕮 Historik</a>
+  </nav>
+</header>
+<div id="bar" class="hidden"></div>
+<main id="main"></main>
+<div id="slor" class="hidden"></div>
+<aside id="panel"></aside>
+<div id="dialog" class="hidden"><div class="boks" id="dialogBoks"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script>
+(()=>{
+"use strict";
+const $=id=>document.getElementById(id);
+const API="/api/stamtrae";
+const NS="http://www.w3.org/2000/svg";
+const ls={ get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let toastT=null;
+function toast(t,ms){ const e=$("toast"); e.textContent=t; e.classList.remove("hidden"); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.add("hidden"), ms||2600); }
+
+// ================= DATA =================
+let T=ls.get("st_trae",null) || {personer:{},familier:{},forslag:[],rod:"",ver:-1,log:[]};
+let UDF={}; let INDST=null; let rute={navn:"trae"};
+const P=()=>T.personer, F=()=>T.familier;
+const MDR=["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
+
+function famBarn(pid){ return Object.entries(F()).filter(([k,f])=>(f.boern||[]).includes(pid)); }
+function famPartner(pid){ return Object.entries(F()).filter(([k,f])=>(f.partnere||[]).includes(pid)); }
+function foraeldre(pid){ const u=[]; famBarn(pid).forEach(([k,f])=>(f.partnere||[]).forEach(x=>{ if(!u.includes(x)&&P()[x]) u.push(x); })); return u; }
+function farMor(pid){ let far=null,mor=null; const fs=foraeldre(pid);
+  fs.forEach(x=>{ const k=P()[x].koen; if(k==="M"&&!far) far=x; else if(k==="K"&&!mor) mor=x; });
+  fs.forEach(x=>{ if(x===far||x===mor) return; if(!far) far=x; else if(!mor) mor=x; }); return [far,mor]; }
+function boern(pid){ const u=[]; famPartner(pid).forEach(([k,f])=>(f.boern||[]).forEach(x=>{ if(!u.includes(x)&&P()[x]) u.push(x); })); return u.sort((a,b)=>(aar(P()[a].foedt)||9999)-(aar(P()[b].foedt)||9999)); }
+function partnere(pid){ const u=[]; famPartner(pid).forEach(([k,f])=>(f.partnere||[]).forEach(x=>{ if(x!==pid&&!u.includes(x)&&P()[x]) u.push(x); })); return u; }
+function soeskende(pid){ const u=[]; famBarn(pid).forEach(([k,f])=>(f.boern||[]).forEach(x=>{ if(x!==pid&&!u.includes(x)&&P()[x]) u.push(x); })); return u.sort((a,b)=>(aar(P()[a].foedt)||9999)-(aar(P()[b].foedt)||9999)); }
+function giftInfo(a,b){ const f=famPartner(a).find(([k,f])=>(f.partnere||[]).includes(b)); return f?f[1].gift:null; }
+
+function aar(h){ if(!h) return null; const m=String(h.dato||h).match(/(\d{4})/); return m?+m[1]:null; }
+function navn(p){ if(!p) return "Ukendt"; return ((p.fornavn||"")+" "+(p.efternavn||"")).trim()||"Uden navn"; }
+function navnId(pid){ return navn(P()[pid]); }
+function initialer(p){ const n=navn(p).split(/\s+/); return ((n[0]||"?")[0]+(n.length>1?n[n.length-1][0]:"")).toUpperCase(); }
+function aarTekst(p){ if(!p) return ""; const f=aar(p.foedt)||aar(p.doebt), d=aar(p.doed)||aar(p.begravet);
+  const cf=p.foedt&&/^ca\./.test(p.foedt.dato)?"ca. ":"";
+  if(f&&d) return cf+f+" – "+d; if(f) return (d===null&&p.lever===false?"":"f. ")+cf+f+(p.lever===false&&!d?" – ?":""); if(d) return "d. "+d; return ""; }
+function datoTekst(d){ if(!d) return ""; let pre=""; let s=String(d);
+  for(const p of ["ca. ","før ","efter "]) if(s.startsWith(p)){ pre=p; s=s.slice(p.length); }
+  let m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(m) return pre+(+m[3])+". "+MDR[+m[2]-1]+" "+m[1];
+  m=s.match(/^(\d{4})-(\d{2})$/); if(m) return pre+MDR[+m[2]-1]+" "+m[1];
+  return pre+s; }
+function haendTekst(h){ if(!h) return ""; return [datoTekst(h.dato), h.sted?("i "+h.sted):""].filter(Boolean).join(" "); }
+function fsFor(pid,type){ return (T.forslag||[]).filter(f=>f.status==="afventer"&&f.til===pid&&(!type||f.type===type)); }
+function afventer(){ return (T.forslag||[]).filter(f=>f.status==="afventer"); }
+function kTil(k){ return k==="M"?"M":k==="K"?"K":"u"; }
+
+// ================= FOTOS (hentes med login og gemmes som data-URL) =================
+const fotoCache={}; const fotoHenter={};
+function fotoUrl(pid){ const p=P()[pid]; if(!p||!p.foto) return null; const c=fotoCache[pid]; if(c&&c.navn===p.foto) return c.url; hentFoto(pid); return null; }
+async function hentFoto(pid){ const p=P()[pid]; if(!p||!p.foto||fotoHenter[pid]===p.foto) return; fotoHenter[pid]=p.foto;
+  try{ const r=await api(API+"/foto/"+pid); if(!r.ok) return; const b=await r.blob();
+    const url=await new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(b); });
+    fotoCache[pid]={navn:p.foto,url};
+    document.querySelectorAll('[data-foto="'+pid+'"]').forEach(el=>{ if(el.tagName==="image"){ el.setAttribute("href",url); el.style.display=""; const n=el.nextElementSibling; if(n&&n.classList.contains("init")) n.style.display="none"; } else { el.style.backgroundImage="url("+url+")"; el.textContent=""; } });
+  }catch(e){} }
+function avatarHtml(pid,kl){ const p=P()[pid]; const u=fotoUrl(pid);
+  return '<div class="avatar '+kTil(p&&p.koen)+' '+(kl||'')+'" data-foto="'+pid+'" style="'+(u?'background-image:url('+u+')':'')+'">'+(u?'':esc(initialer(p)))+'</div>'; }
+
+// ================= LOGIN (samme Home Assistant-login som de andre apps) =================
+let inFrame=false; try{ inFrame = window.self !== window.top; }catch(e){ inFrame=true; }
+const APP_BASE=location.origin+"/stamtrae-app/";
+const CLIENT_ID=APP_BASE, REDIRECT_URI=APP_BASE+"index.html";
+const authGet=()=>ls.get("st_auth",null);
+const authSet=a=>{ try{ a?localStorage.setItem("st_auth",JSON.stringify(a)):localStorage.removeItem("st_auth"); }catch(e){} };
+function fetchT(url,opts,ms){ const ac=new AbortController(); const t=setTimeout(()=>ac.abort(),ms||60000); return fetch(url,Object.assign({},opts||{},{signal:ac.signal})).finally(()=>clearTimeout(t)); }
+async function tokenRequest(params){ const r=await fetchT("/auth/token",{method:"POST",body:new URLSearchParams(params)});
+  if(!r.ok){ const e=new Error("auth "+r.status); e.status=r.status; throw e; } const j=await r.json();
+  return {access_token:j.access_token, refresh_token:j.refresh_token||params.refresh_token, expires:Date.now()+(j.expires_in||1800)*1000, clientId:params.client_id}; }
+async function parentToken(){ try{ if(!inFrame) return null; const ha=window.parent.document.querySelector("home-assistant"); const a=ha&&ha.hass&&ha.hass.auth; if(!a) return null;
+  if(a.expired) await Promise.race([a.refreshAccessToken(), new Promise((_,rej)=>setTimeout(()=>rej(new Error("timeout")),15000))]); return a.accessToken||null; }catch(e){ return null; } }
+async function getToken(force){ const pt=await parentToken(); if(pt) return pt;
+  let a=authGet(); if(!a){ const h=ls.get("hassTokens",null); if(h&&h.refresh_token&&h.clientId) a={access_token:h.access_token,refresh_token:h.refresh_token,expires:h.expires||0,clientId:h.clientId,borrowed:true}; }
+  if(!a) return null; if(!force&&a.access_token&&a.expires>Date.now()+30000) return a.access_token;
+  try{ const n=await tokenRequest({grant_type:"refresh_token",refresh_token:a.refresh_token,client_id:a.clientId}); if(!a.borrowed) authSet(n); return n.access_token; }
+  catch(e){ if(e.status===400||e.status===403){ if(!a.borrowed) authSet(null); return null; } throw e; } }
+function startLogin(){ const st=Math.random().toString(36).slice(2); try{ localStorage.setItem("st_state",st); }catch(e){}
+  location.href="/auth/authorize?response_type=code&client_id="+encodeURIComponent(CLIENT_ID)+"&redirect_uri="+encodeURIComponent(REDIRECT_URI)+"&state="+encodeURIComponent(st); }
+async function handleLoginReturn(){ const q=new URLSearchParams(location.search); const code=q.get("code"); if(!code) return;
+  history.replaceState(null,"",location.pathname+location.hash);
+  let exp=null; try{ exp=localStorage.getItem("st_state"); localStorage.removeItem("st_state"); }catch(e){}
+  if(exp&&q.get("state")!==exp){ toast("Login mislykkedes – prøv igen"); return; }
+  try{ authSet(await tokenRequest({grant_type:"authorization_code",code,client_id:CLIENT_ID})); toast("Logget ind"); }catch(e){ toast("Login mislykkedes – prøv igen"); } }
+async function api(path,opts={},retried){ const t=await getToken(retried);
+  if(!t){ const e=new Error("login"); e.login=true; throw e; }
+  const r=await fetchT(path,Object.assign({},opts,{headers:Object.assign({},opts.headers||{},{Authorization:"Bearer "+t})}));
+  if(r.status===401&&!retried) return api(path,opts,true);
+  if(r.status===401){ authSet(null); const e=new Error("login"); e.login=true; throw e; }
+  return r; }
+async function post(path,body){ const r=await api(API+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body||{})});
+  let j={}; try{ j=await r.json(); }catch(e){}
+  if(!r.ok){ throw new Error(j.message||("Fejl "+r.status)); } return j; }
+function visBar(t,cls){ const b=$("bar"); if(!t){ b.classList.add("hidden"); return; } b.className=cls||""; b.textContent=t; }
+$("bar").onclick=()=>{ if($("bar").dataset.login) startLogin(); else opdater(true); };
+
+// ================= HENT FRA SERVEREN =================
+let henter=false, opdT=null;
+async function opdater(tving){
+  if(henter) return; henter=true; clearTimeout(opdT);
+  try{
+    $("bar").dataset.login="";
+    const r=await api(API+"/trae"+(!tving&&T.ver>=0?"?har="+T.ver:""));
+    if(r.status===404){ visBar("Stamtræ svarer ikke – er integrationen sat op i Home Assistant? Tryk for at prøve igen","fejl"); return; }
+    if(!r.ok) throw new Error("trae "+r.status);
+    const j=await r.json();
+    const foerKoer=UDF.koerer; UDF=j.udforsk||{};
+    if(!j.uaendret){ T=j; delete T.udforsk; ls.set("st_trae",T); render(false); }
+    else if(rute.navn==="udforsk"||foerKoer!==UDF.koerer) render(false);
+    taelOp(); visBar("");
+  }catch(e){
+    if(e.login){ $("bar").dataset.login="1"; visBar("Ikke logget ind – tryk her for at logge ind med din Home Assistant-bruger","fejl"); }
+    else visBar(navigator.onLine?"Kunne ikke hente fra Home Assistant – tryk for at prøve igen":"Ingen forbindelse – viser det gemte","fejl");
+  }finally{ henter=false; opdT=setTimeout(opdater, UDF.koerer?3000:30000); }
+}
+function taelOp(){ const n=afventer().length; const e=$("taelGodkend"); e.textContent=n; e.classList.toggle("nul",!n); }
+async function gemOgHent(p){ const j=await p; await opdater(true); return j; }
+
+// ================= RUTER =================
+function parse(){ const h=decodeURIComponent(location.hash.slice(1)); const [navn,...rest]=h.split("/"); return {navn:navn||"trae", arg:rest.join("/")}; }
+function gaaTil(h){ if(location.hash!==h) location.hash=h; else { rute=parse(); render(true); } }
+window.addEventListener("hashchange",()=>{ rute=parse(); render(true); });
+function render(nyRute){
+  document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("aktiv",a.dataset.r===rute.navn));
+  const m=$("main");
+  if(rute.navn==="trae") visTrae(nyRute);
+  else { traeAktiv=false; const y=nyRute?0:m.scrollTop;
+    if(rute.navn==="personer") m.innerHTML=visPersoner();
+    else if(rute.navn==="godkend") m.innerHTML=visGodkend();
+    else if(rute.navn==="udforsk") m.innerHTML=visUdforsk();
+    else if(rute.navn==="historik") m.innerHTML=visHistorik();
+    else m.innerHTML=visPersoner();
+    m.scrollTop=y; bindSide(); }
+  if(panelPid){ if(P()[panelPid]) visPanel(panelPid); else lukPanel(); }
+  taelOp();
+}
+
+// ======================================================================= TRÆET
+let traeAktiv=false;
+let traeIndst=Object.assign({maade:"aner",stil:"trae",gen:5,rod:""}, ls.get("st_traeIndst",{}));
+let view={x:0,y:0,k:1}; let verdenBoks=null; let sidstTraeNoegle="";
+function gemTraeIndst(){ ls.set("st_traeIndst",traeIndst); }
+function traeRod(){ const r=traeIndst.rod&&P()[traeIndst.rod]?traeIndst.rod:(T.rod&&P()[T.rod]?T.rod:Object.keys(P())[0]); return r||null; }
+
+function visTrae(nyRute){
+  const m=$("main");
+  if(rute.arg && P()[rute.arg]){ if(traeIndst.rod!==rute.arg){ traeIndst.rod=rute.arg; gemTraeIndst(); } }
+  const rod=traeRod();
+  if(!traeAktiv || !$("traeVis")){
+    m.innerHTML=`<div id="traeVis"><svg id="traeSvg"><g id="verden"></g></svg>
+      <div class="vaerktoej">
+        <div class="segment" id="vMaade"><button data-v="aner">🌳 Aner</button><button data-v="efterk">🌿 Efterkommere</button></div>
+        <div class="segment" id="vStil"><button data-v="trae">Træ</button><button data-v="klassisk">Klassisk</button></div>
+        <label class="genvalg">Generationer <input type="range" id="vGen" min="2" max="9" step="1"><span id="vGenTal"></span></label>
+        <button class="knap lille" id="vRod" title="Vælg hvem træet starter fra"></button>
+      </div>
+      <div class="zoomknapper"><button id="zInd" title="Zoom ind">＋</button><button id="zUd" title="Zoom ud">－</button><button id="zTilpas" title="Vis hele træet">⤢</button><button id="zBillede" title="Gem som billede">⤓</button></div>
+      <div class="tomtTrae hidden" id="tomtTrae"></div></div>`;
+    traeAktiv=true; bindTrae(); nyRute=true;
+  }
+  $("vGen").value=traeIndst.gen; $("vGenTal").textContent=traeIndst.gen;
+  document.querySelectorAll("#vMaade button").forEach(b=>b.classList.toggle("aktiv",b.dataset.v===traeIndst.maade));
+  document.querySelectorAll("#vStil button").forEach(b=>b.classList.toggle("aktiv",b.dataset.v===traeIndst.stil));
+  $("traeVis").classList.toggle("klassisk",traeIndst.stil==="klassisk");
+  const tom=$("tomtTrae");
+  if(!rod){ tom.classList.remove("hidden"); $("verden").innerHTML="";
+    tom.innerHTML=`<div class="boks"><div style="font-size:52px">🌱</div><h2>Plant dit stamtræ</h2>
+      <p class="muted" style="font-size:14.5px">Start med dig selv. Tilføj så dine forældre og bedsteforældre. Programmet søger efter resten på WikiTree og Wikidata og lægger fundene til godkendelse.</p>
+      <div class="raekke" style="justify-content:center;margin-top:14px"><button class="knap prim" id="startMig">➕ Tilføj mig selv</button><button class="knap" id="startImport">📥 Importér GEDCOM</button></div></div>`;
+    $("startMig").onclick=()=>redigerPerson(null,{mig:true}); $("startImport").onclick=()=>aabnIndst("import");
+    $("vRod").textContent="—"; return; }
+  tom.classList.add("hidden");
+  $("vRod").textContent="⭐ "+navnId(rod);
+  const noegle=rod+"|"+traeIndst.maade+"|"+traeIndst.gen+"|"+traeIndst.stil;
+  tegnTrae(rod);
+  if(nyRute || noegle!==sidstTraeNoegle) tilpas(true);
+  sidstTraeNoegle=noegle;
+}
+
+// --- byg træstrukturen (grener vokser opad) ---
+function bygAner(pid,gens){
+  const sete=new Set();
+  function knude(id,d){ sete.add(id); const n={pid:id,d,kids:[]};
+    if(d<gens){ const [far,mor]=farMor(id);
+      [["far",far],["mor",mor]].forEach(([rolle,x])=>{
+        if(x&&!sete.has(x)) n.kids.push(knude(x,d+1));
+        else if(!x) n.kids.push({knop:true,til:id,rolle,d:d+1,kids:[],antal:fsFor(id,"slaegtning").filter(f=>f.rolle===rolle||f.rolle==="foraelder").length});
+      }); }
+    return n; }
+  return knude(pid,0);
+}
+function bygEfterk(pid,gens){
+  const sete=new Set();
+  function knude(id,d){ sete.add(id); const n={pid:id,d,kids:[],partnere:partnere(id)};
+    if(d<gens){ boern(id).forEach(b=>{ if(!sete.has(b)) n.kids.push(knude(b,d+1)); });
+      if(!n.kids.length && d<gens){ const a=fsFor(id,"slaegtning").filter(f=>f.rolle==="barn").length; if(a||d===0) n.kids.push({knop:true,til:id,rolle:"barn",d:d+1,kids:[],antal:a}); } }
+    return n; }
+  return knude(pid,0);
+}
+function layout(rodKnude,SW,GH){
+  let slot=0; const alle=[];
+  (function plac(n){ alle.push(n);
+    if(!n.kids.length){ const w=n.knop?0.62:1; n.x=(slot+w/2)*SW; slot+=w; n.blade=n.knop?0.3:1; }
+    else { n.kids.forEach(plac); n.x=(n.kids[0].x+n.kids[n.kids.length-1].x)/2; n.blade=n.kids.reduce((s,k)=>s+k.blade,0)+(n.knop?0:0.4); }
+    n.y=-n.d*GH; })(rodKnude);
+  const dx=rodKnude.x; alle.forEach(n=>n.x-=dx);
+  return alle;
+}
+// --- tilfældige tal der altid er de samme for samme person ---
+function frø(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return ()=>{ h^=h<<13; h^=h>>>17; h^=h<<5; return ((h>>>0)%10000)/10000; }; }
+function el(tag,attrs,forael){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(forael) forael.appendChild(e); return e; }
+function bez(p0,p1,p2,p3,t){ const u=1-t; return [u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0], u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]]; }
+function gren(p0,p1,p2,p3,w0,w1){ // tilspidset gren som udfyldt form
+  const N=18, V=[], H=[];
+  for(let i=0;i<=N;i++){ const t=i/N; const a=bez(p0,p1,p2,p3,Math.max(0,t-0.01)), b=bez(p0,p1,p2,p3,Math.min(1,t+0.01));
+    let dx=b[0]-a[0], dy=b[1]-a[1]; const l=Math.hypot(dx,dy)||1; dx/=l; dy/=l; const p=bez(p0,p1,p2,p3,t);
+    const w=(w0+(w1-w0)*Math.pow(t,0.8))/2; V.push([p[0]-dy*w,p[1]+dx*w]); H.push([p[0]+dy*w,p[1]-dx*w]); }
+  const pts=V.concat(H.reverse()); return "M"+pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join("L")+"Z";
+}
+const BLAD="M0,0 C5,-7 15,-8 22,0 C15,8 5,7 0,0Z";
+const GROENNE=["#4e9a5b","#5fae62","#3f8a4f","#76b965","#2f7a45","#8cc36f","#559f4f"];
+
+function tegnTrae(rod){
+  const g=$("verden"); g.innerHTML="";
+  const klassisk=traeIndst.stil==="klassisk";
+  const SW=klassisk?172:150, GH=klassisk?120:178;
+  const struktur=traeIndst.maade==="aner"?bygAner(rod,traeIndst.gen):bygEfterk(rod,traeIndst.gen);
+  const alle=layout(struktur,SW,GH);
+  const defs=el("defs",{},g);
+  defs.innerHTML=`
+    <linearGradient id="bark" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#4a3220"/><stop offset=".45" stop-color="#7d5636"/><stop offset=".7" stop-color="#6a4729"/><stop offset="1" stop-color="#3e2a1a"/></linearGradient>
+    <radialGradient id="krone" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#78b96c" stop-opacity=".9"/><stop offset=".6" stop-color="#6aae63" stop-opacity=".6"/><stop offset="1" stop-color="#5a9e58" stop-opacity="0"/></radialGradient>
+    <radialGradient id="jord" cx=".5" cy=".35" r=".6"><stop offset="0" stop-color="#8dbb62"/><stop offset=".7" stop-color="#6f9f4b"/><stop offset="1" stop-color="#6f9f4b" stop-opacity="0"/></radialGradient>
+    <linearGradient id="skilt" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#f4ead3"/></linearGradient>
+    <linearGradient id="initM" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#8fb0ea"/><stop offset="1" stop-color="#4f7fd6"/></linearGradient>
+    <linearGradient id="initK" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#eaa3c0"/><stop offset="1" stop-color="#d4628f"/></linearGradient>
+    <linearGradient id="initu" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#cfc4ab"/><stop offset="1" stop-color="#a89c84"/></linearGradient>
+    <filter id="sloer" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="skygge" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#2a1d0a" flood-opacity=".28"/></filter>
+    <clipPath id="rundt" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>`;
+  const lagKrone=el("g",{},g), lagJord=el("g",{},g), lagGren=el("g",{},g), lagBlad=el("g",{},g), lagKnude=el("g",{},g);
+  const R0=46, R=34;
+  const bred=n=>klassisk?2:Math.min(80,6+9*Math.sqrt(n.blade||1));
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity;
+  alle.forEach(n=>{ minX=Math.min(minX,n.x); maxX=Math.max(maxX,n.x); minY=Math.min(minY,n.y); maxY=Math.max(maxY,n.y); });
+
+  if(!klassisk){
+    // stamme, rødder og græs
+    const W=bred(struktur), H=200;
+    el("ellipse",{cx:0,cy:H+8,rx:Math.max(260,(maxX-minX)*0.3),ry:52,fill:"url(#jord)"},lagJord);
+    const r=frø("rod"+rod);
+    for(let i=0;i<5;i++){ const side=i%2?1:-1, len=40+r()*70;
+      lagJord.appendChild(el("path",{d:gren([side*W*0.25,H-30],[side*W*0.6,H-5],[side*(W*0.5+len*0.6),H+8],[side*(W*0.4+len),H+18+r()*14],W*0.55,4),fill:"url(#bark)"})); }
+    lagGren.appendChild(el("path",{d:gren([0,H+4],[0,H*0.6],[0,H*0.3],[0,0],W*2.3,W*1.3),fill:"url(#bark)"}));
+    // tuer af græs
+    for(let i=0;i<26;i++){ const x=(r()-0.5)*Math.max(560,(maxX-minX)*0.7), y=H+4+r()*26, h=8+r()*10;
+      el("path",{d:`M${x},${y} q2,-${h} ${4+r()*3},-${h+2} M${x+3},${y} q0,-${h*0.8} -3,-${h}`,stroke:"#5f8f3e","stroke-width":1.6,fill:"none","stroke-linecap":"round"},lagJord); }
+    maxY=Math.max(maxY,H+40);
+  }
+  // grene + krone + blade
+  alle.forEach(n=>{ n.kids.forEach(k=>{
+    if(klassisk){
+      const my=(n.y+k.y)/2;
+      el("path",{d:`M${n.x},${n.y-30} V${my} H${k.x} V${k.y+30}`,fill:"none",stroke:k.knop?"#c9bb9c":"#8a7a63","stroke-width":2,"stroke-dasharray":k.knop?"5 5":""},lagGren);
+      return; }
+    const w0=bred(k)*1.1, w1=k.knop?2:Math.max(3,bred(k)*0.55);
+    const dy=k.y-n.y, start=[n.x+(k.x-n.x)*0.12, n.y-(n.d===0?R0*0.4:R*0.3)];
+    lagGren.appendChild(el("path",{d:gren(start,[start[0],n.y+dy*0.5],[k.x,k.y-dy*0.42],[k.x,k.y+(k.knop?18:R*0.4)],w0,w1),fill:"url(#bark)",opacity:k.knop?.55:1}));
+    if(!k.knop){ const r=frø(k.pid+"k"); const mx=(n.x+k.x)/2, my=(n.y+k.y)/2;
+      el("circle",{cx:k.x+(r()-0.5)*30,cy:k.y-20,r:120+r()*45,fill:"url(#krone)",filter:"url(#sloer)"},lagKrone);
+      el("circle",{cx:mx,cy:my,r:95+r()*35,fill:"url(#krone)",filter:"url(#sloer)"},lagKrone);
+      if(k.kids.length===0||k.kids.every(x=>x.knop)) el("circle",{cx:k.x,cy:k.y-70,r:110+r()*30,fill:"url(#krone)",filter:"url(#sloer)"},lagKrone);
+      // blade langs grenen
+      for(let i=0;i<5;i++){ const t=0.35+r()*0.55; const p=bez(start,[start[0],n.y+dy*0.5],[k.x,k.y-dy*0.42],[k.x,k.y],t);
+        bladet(lagBlad,p[0]+(r()-0.5)*22,p[1]+(r()-0.5)*18,r); }
+    } }); });
+  if(!klassisk) alle.forEach(n=>{ if(n.knop||n.d===0) return; const r=frø(n.pid);
+    const antal=n.kids.filter(k=>!k.knop).length?6:13; // yderste personer får flest blade
+    for(let i=0;i<antal;i++){ const a=r()*Math.PI*2, d=R+12+r()*(antal>6?50:30); bladet(lagBlad,n.x+Math.cos(a)*d,n.y+Math.sin(a)*d*0.85-(antal>6?14:0),r); } });
+  // personer og knopper
+  alle.forEach(n=>{ if(n.knop) tegnKnop(n,lagKnude,klassisk); else tegnPerson(n,lagKnude,klassisk,n.d===0?R0:R); });
+  verdenBoks={minX:minX-120,maxX:maxX+120,minY:minY-(klassisk?60:170),maxY:maxY+(klassisk?60:90)};
+  anvendView();
+}
+function bladet(lag,x,y,r){ const s=0.9+r()*0.9, rot=r()*360;
+  el("path",{d:BLAD,fill:GROENNE[Math.floor(r()*GROENNE.length)],transform:`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(0)}) scale(${s.toFixed(2)})`,opacity:(0.8+r()*0.2).toFixed(2)},lag); }
+function delNavn(p){ const fn=(p.fornavn||"").trim(), en=(p.efternavn||"").trim();
+  const kort=s=>s.length>19?s.slice(0,18)+"…":s;
+  if((fn+" "+en).trim().length<=19) return [(fn+" "+en).trim()||"Uden navn"];
+  return [kort(fn||en), kort(fn?en:"")].filter(Boolean); }
+function tegnPerson(n,lag,klassisk,R){
+  const p=P()[n.pid]; if(!p) return; const k=kTil(p.koen);
+  const gg=el("g",{class:"knude","data-pid":n.pid,transform:`translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`},lag);
+  const ring=k==="M"?"#4f7fd6":k==="K"?"#d4628f":"#a89c84";
+  const url=fotoUrl(n.pid);
+  const linjer=delNavn(p), aarT=aarTekst(p);
+  if(klassisk){
+    const B=156,H=58;
+    el("rect",{x:-B/2,y:-H/2,width:B,height:H,rx:10,fill:"#fffdf7",stroke:ring,"stroke-width":n.d===0?3:2,class:"ramme",filter:"url(#skygge)"},gg);
+    el("circle",{cx:-B/2+26,cy:0,r:19,fill:`url(#init${k})`},gg);
+    const im=el("image",{x:-B/2+7,y:-19,width:38,height:38,"clip-path":"url(#rundt)","data-foto":n.pid,preserveAspectRatio:"xMidYMid slice"},gg); if(url) im.setAttribute("href",url); else im.style.display="none";
+    const it=el("text",{x:-B/2+26,y:5,"text-anchor":"middle","font-size":13,"font-weight":700,fill:"#fff",class:"init"},gg); it.textContent=initialer(p); if(url) it.style.display="none";
+    linjer.forEach((l,i)=>{ const t=el("text",{x:-B/2+52,y:(linjer.length>1?-9:-3)+i*15,"font-size":12.5,"font-weight":700,fill:"#2c2a25"},gg); t.textContent=l.length>15?l.slice(0,14)+"…":l; });
+    const ty=el("text",{x:-B/2+52,y:linjer.length>1?22:14,"font-size":11,fill:"#7c7466"},gg); ty.textContent=aarT;
+  } else {
+    el("circle",{r:R+5,fill:"#fffaf0",stroke:ring,"stroke-width":4.5,class:"ramme",filter:"url(#skygge)"},gg);
+    el("circle",{r:R,fill:`url(#init${k})`},gg);
+    const im=el("image",{x:-R,y:-R,width:R*2,height:R*2,"clip-path":"url(#rundt)","data-foto":n.pid,preserveAspectRatio:"xMidYMid slice"},gg); if(url) im.setAttribute("href",url); else im.style.display="none";
+    const it=el("text",{y:R*0.3,"text-anchor":"middle","font-size":R*0.75,"font-weight":700,fill:"#fff",class:"init","font-family":"Georgia,serif"},gg); it.textContent=initialer(p); if(url) it.style.display="none";
+    // navneskilt
+    const B=Math.max(118, Math.min(170, Math.max(...linjer.map(l=>l.length))*7.3+22)), H=18+linjer.length*15+(aarT?14:0);
+    const sy=R+9;
+    el("rect",{x:-B/2,y:sy,width:B,height:H,rx:9,fill:"url(#skilt)",stroke:"#d8c7a2","stroke-width":1,filter:"url(#skygge)"},gg);
+    linjer.forEach((l,i)=>{ const t=el("text",{y:sy+17+i*15,"text-anchor":"middle","font-size":13,"font-weight":700,fill:"#2c2a25","font-family":"Georgia,'Iowan Old Style',serif"},gg); t.textContent=l; });
+    if(aarT){ const t=el("text",{y:sy+17+linjer.length*15,"text-anchor":"middle","font-size":11.5,fill:"#7c6f57"},gg); t.textContent=aarT; }
+    if(n.d===0){ const t=el("text",{y:-R-12,"text-anchor":"middle","font-size":16},gg); t.textContent="⭐"; }
+  }
+  if(traeIndst.maade==="efterk" && n.partnere && n.partnere.length){
+    const t=el("text",{y:klassisk?42:R+9+18+delNavn(p).length*15+(aarT?14:0)+12,"text-anchor":"middle","font-size":11,fill:"#6c5a37","font-style":"italic"},gg);
+    t.textContent="⚭ "+n.partnere.map(navnId).join(", ").slice(0,32); }
+  const m=fsFor(n.pid,"match").length;
+  if(m){ const bx=klassisk?70:R*0.78, by=klassisk?-22:-R*0.78;
+    el("circle",{cx:bx,cy:by,r:11,fill:"#c8963e",stroke:"#fff","stroke-width":2,class:"glod"},gg);
+    const t=el("text",{x:bx,y:by+4,"text-anchor":"middle","font-size":12,"font-weight":800,fill:"#fff"},gg); t.textContent="?"; }
+}
+function tegnKnop(n,lag,klassisk){
+  const gg=el("g",{class:"knop","data-til":n.til,"data-rolle":n.rolle,transform:`translate(${n.x.toFixed(1)},${n.y.toFixed(1)})`},lag);
+  const har=n.antal>0;
+  if(har&&!klassisk) el("circle",{r:30,fill:"#f2d28b",opacity:.6,class:"glod",filter:"url(#sloer)"},gg);
+  el("circle",{r:har?20:16,fill:har?"#f2d28b":"rgba(255,255,255,.75)",stroke:har?"#c8963e":"#9a8b6c","stroke-width":2,"stroke-dasharray":har?"":"4 3"},gg);
+  const t=el("text",{y:har?5:6,"text-anchor":"middle","font-size":har?15:18,"font-weight":700,fill:har?"#7a5512":"#7c6f57"},gg); t.textContent=har?"🍃":"+";
+  const l=el("text",{y:har?36:32,"text-anchor":"middle","font-size":11.5,fill:"#5d5444","font-weight":har?700:500},gg);
+  l.textContent=har?(n.antal+" forslag"):({far:"Tilføj far",mor:"Tilføj mor",barn:"Tilføj barn"}[n.rolle]||"Tilføj");
+}
+
+// --- flyt og zoom ---
+function anvendView(){ const g=$("verden"); if(g) g.setAttribute("transform",`translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`); }
+function tilpas(fokusRod){
+  const svg=$("traeSvg"); if(!svg||!verdenBoks) return; const W=svg.clientWidth||800, H=svg.clientHeight||600;
+  const b=verdenBoks, top=70; const bw=b.maxX-b.minX, bh=b.maxY-b.minY;
+  let k=Math.min(W/bw, (H-top)/bh); k=Math.max(0.12,Math.min(1.25,k));
+  view.k=k; view.x=W/2-((b.minX+b.maxX)/2)*k; view.y=top+(H-top)/2-((b.minY+b.maxY)/2)*k;
+  if(fokusRod && k<0.42){ k=0.55; view.k=k; view.x=W/2; view.y=H-90-230*k; } // stort træ: start ved stammen
+  anvendView(); }
+function zoom(f,cx,cy){ const svg=$("traeSvg"); const W=svg.clientWidth, H=svg.clientHeight; cx=cx==null?W/2:cx; cy=cy==null?H/2:cy;
+  const nk=Math.max(0.08,Math.min(3,view.k*f)); const f2=nk/view.k; view.x=cx-(cx-view.x)*f2; view.y=cy-(cy-view.y)*f2; view.k=nk; anvendView(); }
+function bindTrae(){
+  const svg=$("traeSvg");
+  const pt=new Map(); let start=null, flyttet=false, pinch=null;
+  svg.addEventListener("pointerdown",e=>{ svg.setPointerCapture(e.pointerId); pt.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pt.size===1){ start={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y}; flyttet=false; }
+    if(pt.size===2){ const [a,b]=[...pt.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:view.k,vx:view.x,vy:view.y,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; flyttet=true; } });
+  svg.addEventListener("pointermove",e=>{ if(!pt.has(e.pointerId)) return; pt.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const r=svg.getBoundingClientRect();
+    if(pt.size===2&&pinch){ const [a,b]=[...pt.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); const nk=Math.max(0.08,Math.min(3,pinch.k*d/pinch.d));
+      const cx=pinch.cx-r.left, cy=pinch.cy-r.top; const f=nk/pinch.k; view.k=nk; view.x=cx-(cx-pinch.vx)*f+((a.x+b.x)/2-pinch.cx); view.y=cy-(cy-pinch.vy)*f+((a.y+b.y)/2-pinch.cy); anvendView(); return; }
+    if(start){ const dx=e.clientX-start.x, dy=e.clientY-start.y; if(Math.abs(dx)+Math.abs(dy)>6){ flyttet=true; svg.classList.add("traek"); }
+      if(flyttet){ view.x=start.vx+dx; view.y=start.vy+dy; anvendView(); } } });
+  const slut=e=>{ const var1=pt.size===1&&!flyttet; pt.delete(e.pointerId); if(pt.size<2) pinch=null;
+    if(pt.size===0){ svg.classList.remove("traek");
+      if(var1&&e.type==="pointerup"){ const m=document.elementFromPoint(e.clientX,e.clientY); const k=m&&m.closest(".knude,.knop");
+        if(k&&k.classList.contains("knude")) aabnPanel(k.dataset.pid);
+        else if(k) knopKlik(k.dataset.til,k.dataset.rolle); }
+      start=null; }
+    else if(pt.size===1){ const [a]=[...pt.values()]; start={x:a.x,y:a.y,vx:view.x,vy:view.y}; } };
+  svg.addEventListener("pointerup",slut); svg.addEventListener("pointercancel",slut);
+  svg.addEventListener("wheel",e=>{ e.preventDefault(); const r=svg.getBoundingClientRect(); zoom(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0018)),e.clientX-r.left,e.clientY-r.top); },{passive:false});
+  $("zInd").onclick=()=>zoom(1.3); $("zUd").onclick=()=>zoom(1/1.3); $("zTilpas").onclick=()=>tilpas(false); $("zBillede").onclick=gemBillede;
+  $("vGen").oninput=e=>{ traeIndst.gen=+e.target.value; $("vGenTal").textContent=traeIndst.gen; gemTraeIndst(); visTrae(false); };
+  document.querySelectorAll("#vMaade button").forEach(b=>b.onclick=()=>{ traeIndst.maade=b.dataset.v; gemTraeIndst(); visTrae(false); });
+  document.querySelectorAll("#vStil button").forEach(b=>b.onclick=()=>{ traeIndst.stil=b.dataset.v; gemTraeIndst(); visTrae(false); });
+  $("vRod").onclick=()=>vaelgPerson("Hvem skal træet starte fra?",pid=>{ traeIndst.rod=pid; gemTraeIndst(); gaaTil("#trae/"+pid); });
+  window.addEventListener("resize",()=>{ if(traeAktiv) anvendView(); });
+}
+function knopKlik(til,rolle){
+  const fs=fsFor(til,"slaegtning").filter(f=>f.rolle===rolle||(rolle!=="barn"&&f.rolle==="foraelder"));
+  if(fs.length){ godkendFilter={pid:til}; gaaTil("#godkend"); return; }
+  tilfoejSlaegtning(til,rolle);
+}
+async function gemBillede(){
+  const svg=$("traeSvg"); if(!svg||!verdenBoks) return;
+  toast("Laver billedet …");
+  const b=verdenBoks, k=Math.min(2, 4000/Math.max(b.maxX-b.minX,b.maxY-b.minY));
+  const W=Math.round((b.maxX-b.minX)*k), H=Math.round((b.maxY-b.minY)*k);
+  const kopi=svg.cloneNode(true); kopi.setAttribute("xmlns",NS); kopi.setAttribute("width",W); kopi.setAttribute("height",H); kopi.setAttribute("viewBox",`${b.minX} ${b.minY} ${b.maxX-b.minX} ${b.maxY-b.minY}`);
+  kopi.querySelector("#verden").removeAttribute("transform");
+  kopi.querySelectorAll("image").forEach(im=>{ if(!im.getAttribute("href")) im.remove(); });
+  const baggrund=document.createElementNS(NS,"rect"); Object.entries({x:b.minX,y:b.minY,width:b.maxX-b.minX,height:b.maxY-b.minY,fill:traeIndst.stil==="klassisk"?"#f6f1e6":"#e6f0e3"}).forEach(([a,v])=>baggrund.setAttribute(a,v));
+  kopi.insertBefore(baggrund,kopi.firstChild);
+  const data=new XMLSerializer().serializeToString(kopi);
+  const img=new Image(); img.onload=()=>{ const c=document.createElement("canvas"); c.width=W; c.height=H; const cx=c.getContext("2d"); cx.drawImage(img,0,0);
+    c.toBlob(bl=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="Stamtræ "+navnId(traeRod())+".png"; document.body.appendChild(a); a.click(); a.remove(); toast("Billedet er gemt"); },"image/png"); };
+  img.onerror=()=>toast("Kunne ikke lave billedet");
+  img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(data);
+}
+
+// ======================================================================= PERSONER
+let personFilter="";
+function visPersoner(){
+  const ids=Object.keys(P());
+  if(!ids.length) return `<div class="side"><div class="tom"><div class="stor">👥</div><p>Der er ingen personer endnu.</p><button class="knap prim" data-handling="ny">➕ Tilføj den første</button></div></div>`;
+  const q=personFilter.toLowerCase();
+  const liste=ids.filter(id=>!q||navnId(id).toLowerCase().includes(q)||String(aar(P()[id].foedt)||"").includes(q)||((P()[id].foedt||{}).sted||"").toLowerCase().includes(q))
+    .sort((a,b)=>((P()[a].efternavn||"").localeCompare(P()[b].efternavn||"","da"))||(P()[a].fornavn||"").localeCompare(P()[b].fornavn||"","da"));
+  let html=`<div class="side"><div class="raekke" style="justify-content:space-between"><h2>Personer <span class="muted">(${ids.length})</span></h2>
+    <div class="raekke"><input id="pFilter" placeholder="Filtrér på navn, år eller sted" value="${esc(personFilter)}" style="width:240px"><button class="knap prim" data-handling="ny">➕ Ny person</button></div></div>`;
+  let bogst="";
+  liste.forEach(id=>{ const p=P()[id]; const b=((p.efternavn||p.fornavn||"?")[0]||"?").toUpperCase();
+    if(b!==bogst){ bogst=b; html+=`<div class="bogstav">${esc(b)}</div>`; }
+    const m=fsFor(id).length;
+    html+=`<div class="personlinje" data-pid="${id}">${avatarHtml(id)}<div style="flex:1;min-width:0"><div class="navn">${esc(navn(p))}${id===T.rod?' ⭐':''}</div>
+      <div class="muted">${esc([aarTekst(p),(p.foedt||{}).sted,p.erhverv].filter(Boolean).join(" · "))}</div></div>${m?`<span class="maerke score">${m} forslag</span>`:''}</div>`; });
+  return html+"</div>";
+}
+
+// ======================================================================= GODKEND
+let godkendFilter={kilde:"",pid:""}; let godkendSort="score";
+function kildeMaerke(k){ const n=(k&&k.navn)||""; return `<span class="maerke ${n.toLowerCase()}">${esc(n)}</span>`; }
+function visGodkend(){
+  let fs=afventer();
+  const kilder=[...new Set(fs.map(f=>f.kilde.navn))];
+  if(godkendFilter.kilde) fs=fs.filter(f=>f.kilde.navn===godkendFilter.kilde);
+  if(godkendFilter.pid) fs=fs.filter(f=>f.til===godkendFilter.pid);
+  fs.sort(godkendSort==="score"?(a,b)=>(b.score||0)-(a.score||0)||b.fundet-a.fundet:(a,b)=>b.fundet-a.fundet);
+  let html=`<div class="side"><div class="raekke" style="justify-content:space-between"><h2>Til godkendelse <span class="muted">(${afventer().length})</span></h2>
+    <div class="raekke">${kilder.length>1?`<div class="segment" id="gKilde"><button data-v="" class="${!godkendFilter.kilde?'aktiv':''}">Alle</button>${kilder.map(k=>`<button data-v="${esc(k)}" class="${godkendFilter.kilde===k?'aktiv':''}">${esc(k)}</button>`).join("")}</div>`:''}
+    <div class="segment" id="gSort"><button data-v="score" class="${godkendSort==='score'?'aktiv':''}">Sikreste</button><button data-v="nyeste" class="${godkendSort==='nyeste'?'aktiv':''}">Nyeste</button></div></div></div>`;
+  if(godkendFilter.pid) html+=`<div class="kort raekke" style="justify-content:space-between"><span>Viser kun forslag til <b>${esc(navnId(godkendFilter.pid))}</b></span><button class="knap lille" data-handling="visAlle">Vis alle</button></div>`;
+  if(!fs.length){
+    html+=`<div class="tom"><div class="stor">🍃</div><p>Der er ingen forslag lige nu.</p><p class="muted">${Object.keys(P()).length?'Programmet søger af sig selv hver 6. time. Du kan også starte en søgning under 🔎 Udforsk.':'Tilføj først nogle personer – gerne oldeforældre eller længere tilbage, da der kun søges efter afdøde.'}</p></div></div>`;
+    return html; }
+  const hoeje=fs.filter(f=>(f.score||0)>=90);
+  if(hoeje.length>1) html+=`<div class="raekke" style="justify-content:flex-end"><button class="knap lille" data-handling="godkendHoeje">✅ Godkend alle ${hoeje.length} over 90 %</button></div>`;
+  fs.slice(0,60).forEach(f=>{ html+=forslagKort(f); });
+  if(fs.length>60) html+=`<p class="muted" style="text-align:center">… og ${fs.length-60} mere. Godkend eller afvis nogle, så kommer resten frem.</p>`;
+  return html+"</div>";
+}
+function feltRaekke(titel,a,b){ const ny=!a&&b, uenig=a&&b&&a!==b; return `<tr><td>${titel}</td><td>${esc(a)||'<span class="muted">—</span>'}</td><td class="${ny?'ny':uenig?'uenig':''}">${esc(b)||'<span class="muted">—</span>'}</td></tr>`; }
+function forslagKort(f){
+  const til=P()[f.til]; if(!til) return "";
+  const p=f.person||{}; const sc=f.score||0;
+  const siden=tidSiden(f.fundet);
+  let titel, indhold;
+  if(f.type==="match"){
+    titel=`Er <b>${esc(navn(til))}</b> ${aarTekst(til)?'('+esc(aarTekst(til))+')':''} den samme som denne person på ${esc(f.kilde.navn)}?`;
+    indhold=`<table class="sammenlign"><tr><th></th><th>I dit træ</th><th>${esc(f.kilde.navn)}</th></tr>
+      ${feltRaekke("Navn",navn(til),navn(p))}${feltRaekke("Født",haendTekst(til.foedt),haendTekst(p.foedt))}${feltRaekke("Død",haendTekst(til.doed),haendTekst(p.doed))}
+      ${p.erhverv||til.erhverv?feltRaekke("Erhverv",til.erhverv||"",p.erhverv||""):""}</table>
+      <p class="muted" style="margin:4px 0">Godkender du, kobles personen til ${esc(f.kilde.navn)}. Tomme felter udfyldes (grønne), og så hentes forældre, ægtefæller og børn derfra som nye forslag.</p>`;
+  } else {
+    const rolle={far:"far",mor:"mor",foraelder:"forælder",partner:"ægtefælle",barn:"barn"}[f.rolle]||f.rolle;
+    titel=`<b>${esc(navn(p))}</b> som ${rolle} til <b>${esc(navn(til))}</b>`;
+    indhold=`<table class="sammenlign"><tr><th></th><th colspan="2">Fra ${esc(f.kilde.navn)}</th></tr>
+      <tr><td>Født</td><td colspan="2">${esc(haendTekst(p.foedt))||'<span class="muted">—</span>'}</td></tr>
+      <tr><td>Død</td><td colspan="2">${esc(haendTekst(p.doed))||'<span class="muted">—</span>'}</td></tr>
+      ${f.gift?`<tr><td>Gift</td><td colspan="2">${esc(haendTekst(f.gift))}</td></tr>`:''}${p.erhverv?`<tr><td>Erhverv</td><td colspan="2">${esc(p.erhverv)}</td></tr>`:''}</table>`;
+  }
+  return `<div class="kort forslag" data-fid="${f.id}">
+    <div class="raekke" style="justify-content:space-between"><div class="raekke">${kildeMaerke(f.kilde)}<span class="maerke ${sc>=85?'hoej':'score'}">${sc} % sikker</span><span class="scorebar"><i style="width:${sc}%"></i></span></div><span class="muted">${siden}</span></div>
+    <h4>${titel}</h4>${f.kilde.titel?`<div class="muted">${esc(f.kilde.titel)}</div>`:''}
+    ${indhold}
+    <div class="grunde">${(f.grunde||[]).map(g=>`<span>✓ ${esc(g)}</span>`).join("")}</div>
+    <div class="raekke"><button class="knap prim" data-handling="godkend">✅ Godkend</button><button class="knap" data-handling="ret">✏️ Ret først</button><button class="knap fare" data-handling="afvis">❌ Afvis</button>
+      ${f.kilde.url?`<a class="knap" href="${esc(f.kilde.url)}" target="_blank" rel="noopener">🔗 Se på ${esc(f.kilde.navn)}</a>`:''}<button class="knap lille" data-handling="visPerson" data-pid="${f.til}">👤 ${esc((til.fornavn||"").split(" ")[0])}</button></div></div>`;
+}
+function tidSiden(ts){ if(!ts) return ""; const s=Date.now()/1000-ts; if(s<90) return "lige nu"; if(s<3600) return Math.round(s/60)+" min. siden"; if(s<86400) return Math.round(s/3600)+" timer siden"; const d=Math.round(s/86400); return d===1?"i går":d+" dage siden"; }
+async function godkend(ids,afvis,rettet){
+  try{ const j=await post("/godkend",{ids,afvis:!!afvis,rettet}); await opdater(true);
+    if(!afvis){ toast(ids.length>1?ids.length+" forslag godkendt 🌱":"Godkendt 🌱 – søger efter flere slægtninge …"); } else toast("Afvist – det bliver ikke foreslået igen"); return j; }
+  catch(e){ toast(e.message); } }
+
+// ======================================================================= UDFORSK
+let soegResultat=null, soegKilde="wikitree", soegTil=null;
+function visUdforsk(){
+  const u=UDF||{}; const ialt=Object.keys(P()).length;
+  const kører=u.koerer;
+  let html=`<div class="side"><h2>Udforsk slægtssider</h2>
+    <div class="kort"><div class="status">${kører?'<div class="spinner"></div>':'<div style="font-size:26px">🔭</div>'}<div style="flex:1">
+      ${kører?`<b>Søger nu …</b> ${u.nu?'<span class="muted">('+esc(u.nu)+')</span>':''}<div class="muted">${u.opslag||0} opslag · ${u.nye||0} nye fund indtil videre</div>`
+      :`<b>${u.sidst?'Sidst søgt '+tidSiden(u.sidst):'Har ikke søgt endnu'}</b><div class="muted">${u.sidst?(u.nye||0)+' nye fund ved sidste søgning · ':''}${INDST&&INDST.indst&&INDST.indst.auto===false?'Automatisk søgning er slået fra':'Søger automatisk hver 6. time'}</div>`}
+      ${u.fejl?`<div style="color:var(--rod);font-size:13px">${esc(u.fejl)}</div>`:''}</div>
+      <button class="knap prim" data-handling="udforskNu" ${kører||!ialt?'disabled':''}>🔎 Søg nu</button></div>
+    <p class="muted" style="margin:10px 0 0">Programmet går dit træ igennem fra dig og opad. For hver afdød person leder det efter samme person på WikiTree og Wikidata. Fund lægges under ✅ Godkend, og du får besked på telefonen, hvis du har slået det til under ⚙️. Levende personer søges der ikke efter.</p></div>
+    <h3>Søg selv</h3>
+    <div class="kort"><div class="segment" id="sKilde"><button data-v="wikitree" class="${soegKilde==='wikitree'?'aktiv':''}">WikiTree</button><button data-v="wikidata" class="${soegKilde==='wikidata'?'aktiv':''}">Wikidata</button></div>
+      <div class="to"><div><label class="felt">Fornavn</label><input id="sFor"></div><div><label class="felt">Efternavn</label><input id="sEfter"></div>
+      <div><label class="felt">Født (år)</label><input id="sFoedt" inputmode="numeric" placeholder="fx 1850"></div><div><label class="felt">Sted</label><input id="sSted" placeholder="fx Vildbjerg"></div></div>
+      <div class="knapper"><button class="knap" data-handling="fraPerson">👤 Udfyld fra person</button><button class="knap prim" data-handling="soeg">🔍 Søg</button></div>
+      <div id="sRes">${soegResultatHtml()}</div></div>
+    <h3>Andre gratis kilder</h3>
+    <p class="muted">Disse sider har ikke åben adgang for programmer. Åbn en person og tryk »🌐 Søg videre«, så åbnes søgningen med navnet udfyldt (hvor siden tillader det).</p>
+    <div class="linkgitter">${kildeLinks(null)}</div></div>`;
+  return html;
+}
+function soegResultatHtml(){
+  if(!soegResultat) return "";
+  if(soegResultat.fejl) return `<p style="color:var(--rod)">${esc(soegResultat.fejl)}</p>`;
+  if(!soegResultat.resultater.length) return `<p class="muted">Ingen fund.</p>`;
+  return soegResultat.resultater.map((r,i)=>{ const p=r.person; return `<div class="personlinje" style="cursor:default"><div class="avatar ${kTil(p.koen)}">${esc(initialer(p))}</div>
+    <div style="flex:1;min-width:0"><div class="navn">${esc(navn(p))} ${r.score?`<span class="maerke ${r.score>=85?'hoej':'score'}">${r.score} %</span>`:''}</div>
+    <div class="muted">${esc([haendTekst(p.foedt)&&"f. "+haendTekst(p.foedt),haendTekst(p.doed)&&"d. "+haendTekst(p.doed),r.kilde.titel].filter(Boolean).join(" · "))}</div></div>
+    <a class="knap lille" href="${esc(r.kilde.url)}" target="_blank" rel="noopener">🔗</a><button class="knap lille prim" data-handling="tilfoejFund" data-i="${i}">➕ Tilføj</button></div>`; }).join("");
+}
+function kildeLinks(p){
+  const fn=p?(p.fornavn||"").split(" ")[0]:"", en=p?(p.efternavn||""):"", a=p?(aar(p.foedt)||aar(p.doebt)):null, sted=p?((p.foedt||{}).sted||""):"";
+  const enc=encodeURIComponent;
+  const L=[
+    ["FamilySearch","Kæmpe gratis database, mange danske kilder",p?`https://www.familysearch.org/search/record/results?q.givenName=${enc(fn)}&q.surname=${enc(en)}${a?`&q.birthLikeDate.from=${a-2}&q.birthLikeDate.to=${a+2}`:''}${sted?`&q.birthLikePlace=${enc(sted)}`:''}`:"https://www.familysearch.org/search/"],
+    ["Danish Family Search","Folketællinger og kirkebøger",p?"https://www.danishfamilysearch.dk/search/":"https://www.danishfamilysearch.dk/",1],
+    ["Link-Lives","Rigsarkivets livsforløb 1787–1920'erne","https://link-lives.dk/soeg",1],
+    ["Arkivalieronline","Kirkebøger og folketællinger som billeder","https://arkivalieronline.rigsarkivet.dk/da/geo/geo-collection/5"],
+    ["WikiTree","Gratis fællestræ",p?`https://www.wikitree.com/index.php?title=Special:SearchPerson&wpFirst=${enc(fn)}&wpLast=${enc(en)}`:"https://www.wikitree.com/"],
+    ["Geni","Fællestræ (gratis konto)",p?`https://www.geni.com/search?names=${enc((fn+" "+en).trim())}`:"https://www.geni.com/"],
+    ["MyHeritage","Delvist betaling",p?`https://www.myheritage.dk/research?formId=master&formMode=1&action=query&qname=Name+fn.${enc(fn)}+ln.${enc(en)}${a?`&qevents-event1=Event+et.birth+ey.${a}`:''}`:"https://www.myheritage.dk/"],
+    ["Københavns Stadsarkiv","Politiets registerblade, begravelser","https://kbharkiv.dk/",1],
+    ["Google",'Alt andet',p?`https://www.google.com/search?q=${enc('"'+(fn+" "+en).trim()+'"'+(a?" "+a:"")+(sted?" "+sted:""))}`:"https://www.google.com/"],
+  ];
+  return L.map(([n,b,u,kop])=>`<a href="${esc(u)}" target="_blank" rel="noopener" ${kop&&p?`data-kopier="${esc((fn+" "+en).trim())}"`:''}>${esc(n)}<small>${esc(b)}</small></a>`).join("");
+}
+
+// ======================================================================= HISTORIK
+function visHistorik(){
+  const log=(T.log||[]).slice().reverse();
+  return `<div class="side"><h2>Historik</h2><p class="muted">Hvad der er sket i træet – og hvem der gjorde det.</p>
+    ${log.length?log.map(l=>`<div class="kort" style="padding:10px 14px;margin:6px 0"><div>${esc(l.tekst)}</div><div class="muted">${tidSiden(l.t)}${l.af?' · '+esc(l.af):''}</div></div>`).join(""):'<div class="tom">Intet endnu.</div>'}</div>`;
+}
+
+// ======================================================================= SIDEBINDINGER
+function bindSide(){
+  const m=$("main");
+  m.querySelectorAll(".personlinje[data-pid]").forEach(e=>e.onclick=()=>aabnPanel(e.dataset.pid));
+  const pf=$("pFilter"); if(pf) pf.oninput=e=>{ personFilter=e.target.value; const pos=e.target.selectionStart; m.innerHTML=visPersoner(); bindSide(); const n=$("pFilter"); n.focus(); n.setSelectionRange(pos,pos); };
+  m.querySelectorAll("[data-handling]").forEach(b=>b.onclick=async e=>{
+    const h=b.dataset.handling, kort=b.closest("[data-fid]"), fid=kort&&kort.dataset.fid;
+    if(h==="ny") redigerPerson(null,{});
+    else if(h==="godkend") godkend([fid]);
+    else if(h==="afvis") godkend([fid],true);
+    else if(h==="ret"){ const f=T.forslag.find(x=>x.id===fid); redigerPerson(null,{forslag:f}); }
+    else if(h==="visPerson") aabnPanel(b.dataset.pid);
+    else if(h==="visAlle"){ godkendFilter={kilde:"",pid:""}; render(false); }
+    else if(h==="godkendHoeje"){ const ids=afventer().filter(f=>(f.score||0)>=90&&(!godkendFilter.kilde||f.kilde.navn===godkendFilter.kilde)&&(!godkendFilter.pid||f.til===godkendFilter.pid)).map(f=>f.id);
+      if(confirm("Godkend "+ids.length+" forslag, der alle er mindst 90 % sikre?")) godkend(ids); }
+    else if(h==="udforskNu"){ try{ await post("/udforsk",{}); toast("Søgningen er startet"); setTimeout(()=>opdater(),1200); }catch(e){ toast(e.message); } }
+    else if(h==="soeg") soeg();
+    else if(h==="fraPerson") vaelgPerson("Udfyld søgningen fra",pid=>{ const p=P()[pid]; soegTil=pid; $("sFor").value=p.fornavn||""; $("sEfter").value=p.efternavn||""; $("sFoedt").value=aar(p.foedt)||""; $("sSted").value=(p.foedt||{}).sted||""; });
+    else if(h==="tilfoejFund") tilfoejFund(soegResultat.resultater[+b.dataset.i]);
+  });
+  m.querySelectorAll("#gKilde button").forEach(b=>b.onclick=()=>{ godkendFilter.kilde=b.dataset.v; render(false); });
+  m.querySelectorAll("#gSort button").forEach(b=>b.onclick=()=>{ godkendSort=b.dataset.v; render(false); });
+  m.querySelectorAll("#sKilde button").forEach(b=>b.onclick=()=>{ soegKilde=b.dataset.v; m.querySelectorAll("#sKilde button").forEach(x=>x.classList.toggle("aktiv",x===b)); });
+  ["sFor","sEfter","sFoedt","sSted"].forEach(id=>{ const i=$(id); if(i) i.onkeydown=e=>{ if(e.key==="Enter") soeg(); }; });
+  bindKopier(m);
+}
+function bindKopier(rod){ rod.querySelectorAll("[data-kopier]").forEach(a=>a.addEventListener("click",()=>{ try{ navigator.clipboard.writeText(a.dataset.kopier); toast("Navnet er kopieret – sæt det ind i søgefeltet på siden",3500); }catch(e){} })); }
+async function soeg(){
+  const d={kilde:soegKilde,fornavn:$("sFor").value,efternavn:$("sEfter").value,foedt:$("sFoedt").value,sted:$("sSted").value};
+  if(!d.fornavn&&!d.efternavn){ toast("Skriv et navn"); return; }
+  $("sRes").innerHTML='<div class="status" style="padding:14px"><div class="spinner"></div> Søger …</div>';
+  try{ const r=await api(API+"/soeg",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}); soegResultat=await r.json(); if(!soegResultat.resultater) soegResultat={fejl:soegResultat.message||"Fejl",resultater:[]}; }
+  catch(e){ soegResultat={fejl:"Kunne ikke søge: "+e.message,resultater:[]}; }
+  $("sRes").innerHTML=soegResultatHtml(); bindSide();
+}
+function tilfoejFund(r){
+  vaelgPerson("Hvor i træet hører "+navn(r.person)+" til?",til=>{
+    vaelgListe("Hvem er "+navn(r.person)+" for "+navnId(til)+"?",[["match","Samme person"],["far","Far"],["mor","Mor"],["partner","Ægtefælle / partner"],["barn","Barn"]],async v=>{
+      try{ const j=await post("/forslag",{til,type:v==="match"?"match":"slaegtning",rolle:v==="match"?"":v,person:r.person,kilde:r.kilde,score:r.score});
+        await opdater(true);
+        const f=(T.forslag||[]).find(x=>x.status==="afventer"&&x.til===til&&x.kilde.id===r.kilde.id);
+        if(f){ await godkend([f.id]); } else toast(j.ny?"Lagt til godkendelse":"Den ligger der allerede eller er afvist før");
+      }catch(e){ toast(e.message); } });
+  }, soegTil);
+}
+
+// ======================================================================= PERSONPANEL
+let panelPid=null;
+function aabnPanel(pid){ panelPid=pid; visPanel(pid); $("panel").classList.add("aaben"); $("slor").classList.remove("hidden"); }
+function lukPanel(){ panelPid=null; $("panel").classList.remove("aaben"); $("slor").classList.add("hidden"); }
+$("slor").onclick=lukPanel;
+function chips(ids,rel,til){ return ids.map(x=>`<span class="chip" data-pid="${x}">${avatarHtml(x)}${esc(navnId(x))}<span class="muted" style="font-size:11.5px">${esc(aarTekst(P()[x]))}</span>${retFamilie?`<span class="x" data-fjern="${x}" title="Fjern båndet">×</span>`:''}</span>`).join(""); }
+let retFamilie=false;
+function visPanel(pid){
+  const p=P()[pid]; if(!p){ lukPanel(); return; }
+  const [far,mor]=farMor(pid); const fr=foraeldre(pid).filter(x=>x!==far&&x!==mor);
+  const fsMatch=fsFor(pid).length;
+  const liv=[["🍼","Født",p.foedt],["💧","Døbt",p.doebt],["✝︎","Død",p.doed],["⚱︎","Begravet",p.begravet]].filter(x=>x[2]);
+  const part=partnere(pid);
+  const eks=p.eksterne||{};
+  $("panel").innerHTML=`<button class="luk" id="pLuk">✕</button>
+    <div class="panelTop">${avatarHtml(pid,"stor")}<div style="min-width:0"><h2 style="font-size:21px">${esc(navn(p))}</h2>
+      <div class="muted" style="font-size:14px">${esc(aarTekst(p))}${p.lever===true?' · lever':''}</div>${p.erhverv?`<div style="font-size:13.5px">${esc(p.erhverv)}</div>`:''}
+      ${pid===T.rod?'<span class="maerke">⭐ Det er mig</span>':''}</div></div>
+    <div class="panelIndhold">
+      <div class="raekke" style="margin:12px 0"><button class="knap prim lille" data-h="ret">✏️ Ret</button><button class="knap lille" data-h="trae">🌳 Vis i træet</button>
+        <button class="knap lille" data-h="foto">📷 Foto</button><button class="knap lille" data-h="udforsk">🔎 Søg efter slægt</button></div>
+      ${fsMatch?`<div class="kort" style="background:#fff6df;border-color:#ecd39b;cursor:pointer" data-h="forslag">🍃 <b>${fsMatch} forslag</b> venter på godkendelse for ${esc((p.fornavn||"").split(" ")[0])} →</div>`:''}
+      ${liv.length?`<h3>Liv</h3><div class="liv">${liv.map(([ik,t,h])=>`<div class="ik">${ik}</div><div><b>${t}</b> ${esc(haendTekst(h))}</div>`).join("")}</div>`:''}
+      <h3 class="raekke" style="justify-content:space-between">Familie <button class="knap lille" data-h="retFam">${retFamilie?'Færdig':'Ret bånd'}</button></h3>
+      <div class="muted">Forældre</div><div>${chips([far,mor,...fr].filter(Boolean))}${!far?'<span class="chip tilfoej" data-tilf="far">＋ Far</span>':''}${!mor?'<span class="chip tilfoej" data-tilf="mor">＋ Mor</span>':''}</div>
+      <div class="muted" style="margin-top:6px">Ægtefæller / partnere</div><div>${part.map(x=>{ const g=giftInfo(pid,x); return chips([x])+(g?`<span class="muted" style="font-size:12px">⚭ ${esc(haendTekst(g))}</span>`:''); }).join("")}<span class="chip tilfoej" data-tilf="partner">＋ Partner</span></div>
+      <div class="muted" style="margin-top:6px">Børn</div><div>${chips(boern(pid))}<span class="chip tilfoej" data-tilf="barn">＋ Barn</span></div>
+      ${soeskende(pid).length?`<div class="muted" style="margin-top:6px">Søskende</div><div>${chips(soeskende(pid))}</div>`:''}
+      ${p.noter?`<h3>Noter</h3><div style="white-space:pre-wrap;font-size:14px">${esc(p.noter)}</div>`:''}
+      ${(p.kilder||[]).length||eks.wikitree||eks.wikidata?`<h3>Kilder</h3>${(p.kilder||[]).map(k=>`<div style="margin:4px 0">📄 ${k.url?`<a href="${esc(k.url)}" target="_blank" rel="noopener">${esc(k.navn||k.url)}</a>`:esc(k.navn)}</div>`).join("")}
+        ${eks.wikitree&&!(p.kilder||[]).some(k=>(k.url||"").includes(eks.wikitree))?`<div>🔗 <a href="https://www.wikitree.com/wiki/${esc(eks.wikitree)}" target="_blank" rel="noopener">WikiTree ${esc(eks.wikitree)}</a></div>`:''}
+        ${eks.wikidata&&!(p.kilder||[]).some(k=>(k.url||"").includes(eks.wikidata))?`<div>🔗 <a href="https://www.wikidata.org/wiki/${esc(eks.wikidata)}" target="_blank" rel="noopener">Wikidata ${esc(eks.wikidata)}</a></div>`:''}`:''}
+      <h3>🌐 Søg videre</h3><div class="linkgitter">${kildeLinks(p)}</div>
+      <div class="raekke" style="margin-top:22px;justify-content:space-between">${pid!==T.rod?'<button class="knap lille" data-h="mig">⭐ Det er mig</button>':'<span></span>'}<button class="knap lille fare" data-h="slet">🗑 Slet person</button></div>
+      <p class="muted" style="margin-top:14px">${p.af?'Tilføjet af '+esc(p.af)+' · ':''}${p.oprettet?tidSiden(p.oprettet):''}</p>
+    </div>`;
+  const pn=$("panel");
+  $("pLuk").onclick=lukPanel;
+  pn.querySelectorAll(".chip[data-pid]").forEach(c=>c.onclick=e=>{ if(e.target.dataset.fjern) return; aabnPanel(c.dataset.pid); });
+  pn.querySelectorAll("[data-fjern]").forEach(x=>x.onclick=async e=>{ e.stopPropagation(); if(!confirm("Fjern båndet mellem "+navn(p)+" og "+navnId(x.dataset.fjern)+"? Personerne bliver i træet.")) return;
+    try{ await post("/relation",{a:pid,b:x.dataset.fjern,handling:"fjern"}); await opdater(true); }catch(er){ toast(er.message); } });
+  pn.querySelectorAll("[data-tilf]").forEach(c=>c.onclick=()=>tilfoejSlaegtning(pid,c.dataset.tilf));
+  pn.querySelectorAll("[data-h]").forEach(b=>b.onclick=async()=>{ const h=b.dataset.h;
+    if(h==="ret") redigerPerson(pid,{});
+    else if(h==="trae"){ lukPanel(); traeIndst.rod=pid; gemTraeIndst(); gaaTil("#trae/"+pid); }
+    else if(h==="foto") vaelgFoto(pid);
+    else if(h==="retFam"){ retFamilie=!retFamilie; visPanel(pid); }
+    else if(h==="forslag"){ lukPanel(); godkendFilter={kilde:"",pid}; gaaTil("#godkend"); }
+    else if(h==="udforsk"){ try{ const j=await post("/udforsk",{pid}); toast(j.ok?"Søger efter "+navn(p)+" på WikiTree og Wikidata …":j.besked); setTimeout(()=>opdater(),2500); setTimeout(()=>opdater(),9000); }catch(e){ toast(e.message); } }
+    else if(h==="mig"){ try{ await post("/indstillinger",{rod:pid}); traeIndst.rod=""; gemTraeIndst(); await opdater(true); toast("Træet tager nu udgangspunkt i "+navn(p)); }catch(e){ toast(e.message); } }
+    else if(h==="slet"){ if(!confirm("Slet "+navn(p)+" fra træet? Det kan ikke fortrydes (men der ligger kopier under ⚙️ efter en import).")) return;
+      try{ await post("/slet",{id:pid}); lukPanel(); await opdater(true); toast("Slettet"); }catch(e){ toast(e.message); } }
+  });
+  bindKopier(pn);
+}
+function vaelgFoto(pid){ const i=document.createElement("input"); i.type="file"; i.accept="image/*";
+  i.onchange=async()=>{ const f=i.files[0]; if(!f) return; toast("Lægger billedet op …");
+    try{ const r=await api(API+"/foto/"+pid,{method:"POST",body:f}); const j=await r.json(); if(!r.ok) throw new Error(j.message||"Fejl"); delete fotoCache[pid]; delete fotoHenter[pid]; await opdater(true); toast("Foto gemt"); }catch(e){ toast(e.message); } };
+  i.click(); }
+
+// ======================================================================= DIALOGER
+function aabnDialog(html){ $("dialogBoks").innerHTML=`<button class="luk" id="dLuk">✕</button>`+html; $("dialog").classList.remove("hidden"); $("dLuk").onclick=lukDialog; }
+function lukDialog(){ $("dialog").classList.add("hidden"); $("dialogBoks").innerHTML=""; }
+$("dialog").addEventListener("click",e=>{ if(e.target.id==="dialog") lukDialog(); });
+
+function vaelgListe(titel,valg,cb){
+  aabnDialog(`<h2 style="font-size:19px;margin-right:30px">${esc(titel)}</h2><div style="margin-top:12px">${valg.map(([v,t])=>`<button class="knap" style="width:100%;margin:4px 0;justify-content:flex-start" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>`);
+  $("dialogBoks").querySelectorAll("[data-v]").forEach(b=>b.onclick=()=>{ lukDialog(); cb(b.dataset.v); });
+}
+function vaelgPerson(titel,cb,forvalgt){
+  aabnDialog(`<h2 style="font-size:19px;margin-right:30px">${esc(titel)}</h2><input id="vpQ" placeholder="Skriv et navn …" style="margin-top:12px"><div id="vpL" style="margin-top:8px"></div>`);
+  const tegn=()=>{ const q=$("vpQ").value.toLowerCase();
+    const ids=Object.keys(P()).filter(id=>!q||navnId(id).toLowerCase().includes(q)).sort((a,b)=>(b===forvalgt)-(a===forvalgt)||navnId(a).localeCompare(navnId(b),"da")).slice(0,80);
+    $("vpL").innerHTML=ids.map(id=>`<div class="personlinje" data-pid="${id}">${avatarHtml(id)}<div><div class="navn">${esc(navnId(id))}</div><div class="muted">${esc(aarTekst(P()[id]))}</div></div></div>`).join("")||'<p class="muted">Ingen.</p>';
+    $("vpL").querySelectorAll("[data-pid]").forEach(e=>e.onclick=()=>{ lukDialog(); cb(e.dataset.pid); }); };
+  $("vpQ").oninput=tegn; tegn(); setTimeout(()=>$("vpQ").focus(),50);
+}
+function tilfoejSlaegtning(til,rolle){
+  const rt={far:"far",mor:"mor",partner:"partner",barn:"barn",foraelder:"forælder"}[rolle];
+  vaelgListe(`Tilføj ${rt} til ${navnId(til)}`,[["ny","➕ Ny person"],["findes","👥 Én der allerede er i træet"],["soeg","🔎 Søg efter forslag på nettet"]],async v=>{
+    if(v==="ny"){
+      const koen=rolle==="far"?"M":rolle==="mor"?"K":"";
+      const p=P()[til]; let efternavn="";
+      if(rolle==="barn"&&p.koen==="M") efternavn=p.efternavn||"";
+      let anden=null; if(rolle==="barn"){ const pp=partnere(til); if(pp.length===1) anden=pp[0]; }
+      redigerPerson(null,{relation:{til,rolle,anden},forvalg:{koen,efternavn}});
+    } else if(v==="findes") vaelgPerson(`Vælg ${rt}`,async pid=>{ try{ await post("/relation",{a:til,b:pid,rolle}); await opdater(true); toast("Tilføjet"); }catch(e){ toast(e.message); } });
+    else { try{ const j=await post("/udforsk",{pid:til}); toast(j.ok?"Søger … fund kommer under ✅ Godkend":j.besked,3500); setTimeout(()=>opdater(),3000); setTimeout(()=>opdater(),10000); }catch(e){ toast(e.message); } }
+  });
+}
+function haendFelter(nv,titel,h){ h=h||{}; return `<div><label class="felt">${titel} – dato</label><input id="${nv}D" value="${esc(h.dato||"")}" placeholder="fx 2.3.1850, 1850 eller ca. 1850"></div>
+  <div><label class="felt">${titel} – sted</label><input id="${nv}S" value="${esc(h.sted||"")}" placeholder="fx Vildbjerg sogn"></div>`; }
+function redigerPerson(pid,opt){
+  const fs=opt.forslag; const p=pid?P()[pid]:Object.assign({},opt.forvalg||{},fs?fs.person:{});
+  const titel=fs?(fs.type==="match"?"Ret og godkend":"Ret og tilføj")+" – fra "+fs.kilde.navn:pid?"Ret "+navn(p):opt.mig?"Tilføj dig selv":opt.relation?`Ny ${({far:"far",mor:"mor",partner:"partner",barn:"barn"})[opt.relation.rolle]} til ${navnId(opt.relation.til)}`:"Ny person";
+  const kilder=(p.kilder||[]).slice();
+  aabnDialog(`<h2 style="font-size:20px;margin-right:30px">${esc(titel)}</h2>
+    <div class="to"><div><label class="felt">Fornavn(e)</label><input id="eFor" value="${esc(p.fornavn||"")}"></div><div><label class="felt">Efternavn</label><input id="eEfter" value="${esc(p.efternavn||"")}"></div></div>
+    <div class="to"><div><label class="felt">Køn</label><select id="eKoen"><option value="">Ukendt</option><option value="M" ${p.koen==="M"?"selected":""}>Mand</option><option value="K" ${p.koen==="K"?"selected":""}>Kvinde</option></select></div>
+      <div><label class="felt">Lever</label><select id="eLever"><option value="">Ved ikke</option><option value="ja" ${p.lever===true?"selected":""}>Ja</option><option value="nej" ${p.lever===false?"selected":""}>Nej, afdød</option></select></div></div>
+    <div class="to">${haendFelter("eF","Født",p.foedt)}${haendFelter("eD","Død",p.doed)}</div>
+    <details ${p.doebt||p.begravet?"open":""}><summary class="muted" style="margin-top:10px;cursor:pointer">Dåb og begravelse</summary><div class="to">${haendFelter("eB","Døbt",p.doebt)}${haendFelter("eG","Begravet",p.begravet)}</div></details>
+    <label class="felt">Erhverv</label><input id="eErh" value="${esc(p.erhverv||"")}" placeholder="fx gårdmand, husjomfru, smed">
+    <label class="felt">Noter</label><textarea id="eNot">${esc(p.noter||"")}</textarea>
+    <label class="felt">Kilder</label><div id="eKilder"></div><button class="knap lille" id="eNyKilde" style="margin-top:6px">＋ Tilføj kilde</button>
+    <div class="knapper"><button class="knap" id="eAnn">Annullér</button><button class="knap prim" id="eGem">${fs?"✅ Godkend":"💾 Gem"}</button></div>`);
+  const tegnK=()=>{ $("eKilder").innerHTML=kilder.map((k,i)=>`<div class="raekke" style="margin:4px 0;flex-wrap:nowrap"><input data-k="${i}" data-f="navn" value="${esc(k.navn)}" placeholder="Fx Kirkebog Vildbjerg 1850, opslag 34"><input data-k="${i}" data-f="url" value="${esc(k.url)}" placeholder="Link (valgfrit)"><button class="knap lille fare" data-slet="${i}">×</button></div>`).join("");
+    $("eKilder").querySelectorAll("input").forEach(i=>i.oninput=()=>{ kilder[+i.dataset.k][i.dataset.f]=i.value; });
+    $("eKilder").querySelectorAll("[data-slet]").forEach(b=>b.onclick=()=>{ kilder.splice(+b.dataset.slet,1); tegnK(); }); };
+  tegnK(); $("eNyKilde").onclick=()=>{ kilder.push({navn:"",url:""}); tegnK(); };
+  $("eAnn").onclick=lukDialog;
+  setTimeout(()=>$("eFor").focus(),60);
+  $("eGem").onclick=async()=>{
+    const h=n=>({dato:$(n+"D").value.trim(),sted:$(n+"S").value.trim()});
+    const lv=$("eLever").value;
+    const data={fornavn:$("eFor").value,efternavn:$("eEfter").value,koen:$("eKoen").value,lever:lv==="ja"?true:lv==="nej"?false:null,
+      foedt:h("eF"),doed:h("eD"),doebt:h("eB"),begravet:h("eG"),erhverv:$("eErh").value,noter:$("eNot").value,kilder:kilder.filter(k=>k.navn||k.url)};
+    if(!data.fornavn.trim()&&!data.efternavn.trim()){ toast("Skriv mindst et navn"); return; }
+    $("eGem").disabled=true;
+    try{
+      if(fs){ if(fs.person.eksterne) data.eksterne=fs.person.eksterne; lukDialog(); await godkend([fs.id],false,data); return; }
+      const j=await post("/person",{id:pid||undefined,data,relation:opt.relation});
+      lukDialog(); await opdater(true);
+      if(opt.mig&&j.id){ await post("/indstillinger",{rod:j.id}); await opdater(true); }
+      toast(pid?"Gemt":"Tilføjet 🌱");
+      if(!pid&&j.id&&!opt.relation) aabnPanel(j.id);
+    }catch(e){ $("eGem").disabled=false; toast(e.message); }
+  };
+}
+
+// ======================================================================= INDSTILLINGER
+async function hentIndst(){ try{ const r=await api(API+"/indstillinger"); if(r.ok) INDST=await r.json(); }catch(e){} return INDST; }
+async function aabnIndst(fane){
+  aabnDialog(`<h2>⚙️ Indstillinger</h2><div class="status" style="padding:20px"><div class="spinner"></div> Henter …</div>`);
+  await hentIndst(); if(!INDST){ $("dialogBoks").innerHTML+=`<p>Kunne ikke hente indstillingerne.</p>`; return; }
+  visIndst(fane||"besked");
+}
+function visIndst(fane){
+  const I=INDST.indst; const del=location.origin+"/stamtrae-start";
+  const faner=[["besked","🔔 Besked"],["soeg","🔎 Søgning"],["import","📥 Import/eksport"],["hjaelp","❓ Sådan virker det"]];
+  let ind="";
+  if(fane==="besked"){
+    ind=`<p class="muted">Vælg hvor du vil have besked, når programmet har fundet noget nyt til godkendelse. Tryk på beskeden for at åbne Stamtræ direkte på ✅ Godkend.</p>
+      ${INDST.tjenester.map(t=>`<label class="tjek"><input type="checkbox" data-notify="${esc(t.id)}" ${(I.notify||[]).includes(t.id)?"checked":""}> ${esc(t.navn)}</label>`).join("")}
+      ${INDST.tjenester.length<2?'<p class="muted">Ingen telefoner fundet. Installér Home Assistant-appen på telefonen og log ind, så dukker den op her.</p>':''}
+      <div class="knapper"><button class="knap" id="iTest">📨 Send en test</button></div>`;
+  } else if(fane==="soeg"){
+    ind=`<label class="tjek"><input type="checkbox" id="iAuto" ${I.auto!==false?"checked":""}> Søg automatisk hver 6. time</label>
+      <label class="tjek"><input type="checkbox" id="iDoede" ${I.kun_doede!==false?"checked":""}> Søg kun efter afdøde (anbefalet – beskytter levende familie)</label>
+      <h3>Kilder</h3>
+      <label class="tjek"><input type="checkbox" id="iWT" ${(I.kilder||{}).wikitree!==false?"checked":""}> <span><b>WikiTree</b> <span class="muted">– gratis fællestræ med mange danske aner</span></span></label>
+      <label class="tjek"><input type="checkbox" id="iWD" ${(I.kilder||{}).wikidata!==false?"checked":""}> <span><b>Wikidata</b> <span class="muted">– kendte personer, adel og kongehuse</span></span></label>
+      <h3>Hvor sikker skal et fund være?</h3>
+      <div class="raekke"><input type="range" id="iScore" min="40" max="90" step="5" value="${I.min_score||60}" style="flex:1;accent-color:var(--skov2)"><b id="iScoreT">${I.min_score||60} %</b></div>
+      <p class="muted">Lavere giver flere forslag (også flere forkerte). Højere giver færre, men sikrere.</p>
+      <h3>Det er mig</h3><button class="knap" id="iRod">⭐ ${T.rod&&P()[T.rod]?esc(navnId(T.rod)):"Vælg"}</button>`;
+  } else if(fane==="import"){
+    ind=`<h3>Importér GEDCOM</h3><p class="muted">Har du et træ på MyHeritage, Geni, Ancestry, FamilySearch eller i et slægtsprogram, så eksportér det som GEDCOM (.ged) og læg det ind her. Der gemmes en kopi af dit nuværende træ først.</p>
+      <div class="raekke"><button class="knap prim" data-imp="tilfoej">📥 Tilføj til træet</button><button class="knap" data-imp="erstat">♻️ Erstat hele træet</button></div>
+      <h3>Eksportér</h3><p class="muted">Gem hele træet som GEDCOM, som alle slægtsprogrammer kan læse.</p><button class="knap" id="iEks">📤 Hent stamtrae.ged</button>
+      <h3>Kopier</h3>${INDST.kopier.length?INDST.kopier.map(k=>`<div class="raekke" style="justify-content:space-between;margin:4px 0"><span>${esc(k.navn.replace(/\.json$/,""))} <span class="muted">· ${k.personer} personer</span></span><button class="knap lille" data-gendan="${esc(k.navn)}">Gendan</button></div>`).join(""):'<p class="muted">Ingen kopier endnu. De laves automatisk før hver import.</p>'}`;
+  } else {
+    ind=`<div style="font-size:14.5px"><p><b>1. Start med dig selv</b> og dem du kender: forældre, bedsteforældre, oldeforældre. Tryk på ＋ i træet for at tilføje.</p>
+      <p><b>2. Programmet udforsker selv.</b> For hver afdød person søger det på WikiTree og Wikidata. Finder det et match, kommer det under ✅ Godkend, og du får besked på telefonen.</p>
+      <p><b>3. Du godkender.</b> Når du godkender, at en person er den samme, henter programmet forældre, ægtefæller og børn derfra som nye forslag. Sådan vokser træet generation for generation. Intet kommer ind uden din godkendelse, og afviste forslag kommer ikke igen.</p>
+      <p><b>4. Søg videre selv.</b> Ved hver person er der knapper til FamilySearch, Danish Family Search, Link-Lives, Arkivalieronline m.fl. med navnet udfyldt.</p>
+      <p><b>Del med familien:</b> Alle med en Home Assistant-bruger kan åbne <a href="${del}">${esc(del)}</a> og hjælpe med at godkende. På iPhone: åbn adressen i Safari → Del → Føj til hjemmeskærm.</p>
+      <p class="muted">Version ${esc(INDST.version)} · logget ind som ${esc(INDST.mig.navn)}</p></div>`;
+  }
+  $("dialogBoks").innerHTML=`<button class="luk" id="dLuk">✕</button><h2>⚙️ Indstillinger</h2><div class="faneblade">${faner.map(([k,t])=>`<button data-fane="${k}" class="${k===fane?'aktiv':''}">${t}</button>`).join("")}</div>${ind}`;
+  $("dLuk").onclick=lukDialog;
+  const B=$("dialogBoks");
+  B.querySelectorAll("[data-fane]").forEach(b=>b.onclick=()=>visIndst(b.dataset.fane));
+  const gem=async d=>{ try{ const j=await post("/indstillinger",d); INDST.indst=j.indst; toast("Gemt"); }catch(e){ toast(e.message); } };
+  B.querySelectorAll("[data-notify]").forEach(c=>c.onchange=()=>gem({notify:[...B.querySelectorAll("[data-notify]:checked")].map(x=>x.dataset.notify)}));
+  if($("iTest")) $("iTest").onclick=async()=>{ if(!(INDST.indst.notify||[]).length){ toast("Vælg først hvor beskeden skal sendes hen"); return; } try{ await post("/indstillinger",{test_notify:true}); toast("Testbesked sendt"); }catch(e){ toast(e.message); } };
+  if($("iAuto")) $("iAuto").onchange=e=>gem({auto:e.target.checked});
+  if($("iDoede")) $("iDoede").onchange=e=>gem({kun_doede:e.target.checked});
+  if($("iWT")) [$("iWT"),$("iWD")].forEach(c=>c.onchange=()=>gem({kilder:{wikitree:$("iWT").checked,wikidata:$("iWD").checked}}));
+  if($("iScore")){ $("iScore").oninput=e=>$("iScoreT").textContent=e.target.value+" %"; $("iScore").onchange=e=>gem({min_score:+e.target.value}); }
+  if($("iRod")) $("iRod").onclick=()=>vaelgPerson("Hvem er dig?",async pid=>{ await gem({rod:pid}); traeIndst.rod=""; gemTraeIndst(); await opdater(true); aabnIndst("soeg"); });
+  B.querySelectorAll("[data-imp]").forEach(b=>b.onclick=()=>importer(b.dataset.imp));
+  if($("iEks")) $("iEks").onclick=async()=>{ try{ const r=await api(API+"/eksport"); const bl=await r.blob(); const a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="stamtrae.ged"; document.body.appendChild(a); a.click(); a.remove(); }catch(e){ toast(e.message); } };
+  B.querySelectorAll("[data-gendan]").forEach(b=>b.onclick=async()=>{ if(!confirm("Gendan "+b.dataset.gendan+"? Dit nuværende træ gemmes som en kopi først.")) return;
+    try{ await post("/gendan",{navn:b.dataset.gendan}); lukDialog(); await opdater(true); toast("Gendannet"); }catch(e){ toast(e.message); } });
+}
+function importer(maade){
+  if(maade==="erstat"&&!confirm("Erstat hele træet med filen? Dit nuværende træ gemmes som en kopi først.")) return;
+  const i=document.createElement("input"); i.type="file"; i.accept=".ged,.gedcom,text/plain";
+  i.onchange=async()=>{ const f=i.files[0]; if(!f) return; toast("Importerer …",10000);
+    try{ const r=await api(API+"/import?maade="+maade,{method:"POST",body:f}); const j=await r.json(); if(!r.ok) throw new Error(j.message||"Fejl");
+      lukDialog(); traeIndst.rod=""; gemTraeIndst(); await opdater(true); toast(`Importerede ${j.personer} personer og ${j.familier} familier 🌳`,4000); gaaTil("#trae"); }
+    catch(e){ toast(e.message,5000); } };
+  i.click(); }
+
+// ======================================================================= SØG I TOPPEN
+const sIn=$("soeg"), sRes=$("soegRes");
+sIn.addEventListener("input",()=>{ const q=sIn.value.trim().toLowerCase(); if(!q){ sRes.classList.add("hidden"); return; }
+  const ids=Object.keys(P()).filter(id=>navnId(id).toLowerCase().includes(q)).slice(0,12);
+  sRes.innerHTML=ids.map(id=>`<button data-pid="${id}">${avatarHtml(id)}<span><b>${esc(navnId(id))}</b><br><span class="muted">${esc(aarTekst(P()[id]))}</span></span></button>`).join("")||'<div class="muted" style="padding:12px">Ingen med det navn</div>';
+  sRes.classList.remove("hidden");
+  sRes.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>{ sRes.classList.add("hidden"); sIn.value=""; aabnPanel(b.dataset.pid); }); });
+document.addEventListener("click",e=>{ if(!e.target.closest(".soeg")) sRes.classList.add("hidden"); });
+$("indstKnap").onclick=()=>aabnIndst();
+$("logo").onclick=()=>{ traeIndst.rod=""; gemTraeIndst(); gaaTil("#trae"); };
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if(!$("dialog").classList.contains("hidden")) lukDialog(); else lukPanel(); } });
+
+// ================= START =================
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+rute=parse();
+(async()=>{
+  render(true);
+  await handleLoginReturn();
+  await opdater(true);
+  hentIndst();
+  window.addEventListener("online",()=>opdater());
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) opdater(); });
+})();
+})();
+</script>
+</body>
+</html>
