@@ -4,7 +4,7 @@ DOMAIN = "stamtrae"
 APP_URL = "/stamtrae-app"
 PANEL_URL_PATH = "stamtrae"
 STORAGE_DIR = "stamtrae"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 USER_AGENT = "Stamtrae-HomeAssistant/" + VERSION + " (github.com/amigoogfutte/Stamtrae)"
 WIKITREE_API = "https://api.wikitree.com/api.php"
