@@ -492,6 +492,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                      UdforskView(app), SoegView(app), KildetjekView(app), IndstillingerView(app), ImportView(app), EksportView(app), GendanView(app),
                      FotoView(app), AppRedirectView()):
             hass.http.register_view(view)
+        from .linktest import registrer  # midlertidig test, fjernes igen
+        registrer(hass)
 
     frontend.async_register_built_in_panel(
         hass, component_name="iframe", sidebar_title="Stamtræ", sidebar_icon="mdi:family-tree",
