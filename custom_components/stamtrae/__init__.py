@@ -236,6 +236,32 @@ class PersonView(_View):
         return self.json({"id": pid, "ver": t.ver})
 
 
+class AfkoblView(_View):
+    """Det var ikke den samme person alligevel: vis (GET) eller fjern (POST) en kobling og de personer der kom med den."""
+
+    url = "/api/stamtrae/afkobl"
+    name = "api:stamtrae:afkobl"
+
+    async def get(self, request: web.Request) -> web.Response:
+        t, pid = self.app.trae, request.query.get("id", "")
+        if pid not in t.personer:
+            return self.json_message("Personen findes ikke", 404)
+        return self.json({"kom_med": t.kommet_via(pid, request.query.get("kilde", ""))})
+
+    async def post(self, request: web.Request) -> web.Response:
+        d, t = await _json(request), self.app.trae
+        pid, kilde = d.get("id"), str(d.get("kilde") or "")
+        if pid not in t.personer or kilde.lower() not in (t.personer[pid].get("eksterne") or {}):
+            return self.json_message("Personen er ikke koblet til den kilde", 404)
+        async with self.app.laas:
+            via = set(t.kommet_via(pid, kilde))
+            slet = [x for x in d.get("slet") or [] if x in via]
+            await self.app.hass.async_add_executor_job(t.kopi, "foer-afkobling")
+            t.afkobl(pid, kilde, slet, _bruger(request))
+            await self.app.gem()
+        return self.json({"ok": True, "slettet": len(slet), "ver": t.ver})
+
+
 class SletView(_View):
     url = "/api/stamtrae/slet"
     name = "api:stamtrae:slet"
@@ -586,7 +612,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await hass.async_add_executor_job(app.trae.gem_indst)
         data["app"] = app
         await hass.http.async_register_static_paths([StaticPathConfig(APP_URL, str(WWW), False)])
-        for view in (TraeView(app), PersonView(app), SletView(app), RelationView(app), GodkendView(app), NytForslagView(app),
+        for view in (TraeView(app), PersonView(app), SletView(app), AfkoblView(app), RelationView(app), GodkendView(app), NytForslagView(app),
                      UdforskView(app), SoegView(app), KildetjekView(app), FolketaellingView(app), FolketaellingFilView(app), IndstillingerView(app), ImportView(app), EksportView(app), GendanView(app),
                      FotoView(app), AppRedirectView()):
             hass.http.register_view(view)

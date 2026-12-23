@@ -52,6 +52,12 @@ Levende personer søges der ikke efter. Det kan slås fra under ⚙️, men det 
 ### Arkiver du selv søger i
 Ved hver person og hver søgning er der knapper til **Link-Lives, FamilySearch, Danish Family Search, Arkivalieronline, Geni, MyHeritage, Københavns Stadsarkiv, Mediestream, Arkiv.dk, Udvandrerarkivet, Find a Grave** m.fl. Navnet er udfyldt der, hvor siden tillader det. Ellers kopieres navnet, så du kan sætte det ind i søgefeltet.
 
+### Var det den forkerte?
+
+Åbn personen, og tryk **✂️ Det er ikke den samme på WikiTree** (eller Wikidata). Så fjernes koblingen, fundet bliver ikke foreslået igen, og du kan slette de personer, der kom ind i træet på grund af den. Personer, du selv har lagt ind, eller som har andre kilder, noter eller foto, bliver aldrig foreslået slettet. Der gemmes en kopi af træet først.
+
+For at undgå det sammenlignes et fund på WikiTree med den familie, du kender. Er børnene nogle andre, falder sikkerheden, og kan alderen ikke passe (fx en mor på 9 år), står der en advarsel.
+
 ## Godkend
 
 - Se forslagene side om side med det, der allerede står i træet. Nye oplysninger er grønne, og uenigheder er orange.
@@ -79,6 +85,7 @@ Datoer kan skrives som `2.3.1850`, `2. marts 1850`, `1850` eller `ca. 1850`.
 Til automationer og til hjælp udefra. Begge kræver en administrator.
 
 - `stamtrae.hent` giver alle personer i kort form med navne, årstal, noter og bånd.
+- `stamtrae.afkobl` fjerner en forkert kobling til en kilde og de personer, der kom med den. Med `kun_vis` ses de først.
 - `stamtrae.tilfoej` lægger nye personer, bånd og rettelser ind. Alt tjekkes først, og der gemmes en kopi af træet, som kan gendannes under ⚙️.
 
 ## Installation

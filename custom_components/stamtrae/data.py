@@ -531,6 +531,55 @@ class Trae:
             del self.forslag[g["id"]]
         return pid
 
+    # ---------------------------------------------------------------- fortryd en forkert kobling
+    def kommet_via(self, pid: str, kilde: str) -> list[str]:
+        """De personer der er kommet ind i træet, fordi pid blev koblet til kilden – og som ikke kendes fra andre steder.
+
+        Går fra person til person, men aldrig igennem en du selv har lagt ind, eller en der har andre kilder, foto eller noter.
+        """
+        k = kilde.lower()
+
+        def kun_herfra(x: str) -> bool:
+            p = self.personer[x]
+            return bool((p.get("eksterne") or {}).get(k)) and not p.get("foto") and not p.get("noter") and set(p.get("eksterne") or {}) <= {k} \
+                and bool(p.get("kilder")) and all(q.get("navn", "").lower().startswith(k) for q in p["kilder"])
+        ud, lag, sete = [], [pid], {pid}
+        while lag:
+            nyt = []
+            for x in lag:
+                for y in self.foraeldre(x) + self.partnere(x) + self.boern(x) + self.soeskende(x):
+                    if y in sete or y == self.indst.get("rod"):
+                        continue
+                    sete.add(y)
+                    if kun_herfra(y):
+                        ud.append(y)
+                        nyt.append(y)
+            lag = nyt
+        return ud
+
+    def afkobl(self, pid: str, kilde: str, slet: list[str], af: str) -> int:
+        """Fjern koblingen til en kilde, slet de personer der kom med den, og sørg for at fundet ikke bliver foreslået igen."""
+        k, p = kilde.lower(), self.personer[pid]
+        eid = (p.get("eksterne") or {}).pop(k, "")
+        navn = next((q["navn"].split(" –")[0] for q in p.get("kilder") or [] if q.get("navn", "").lower().startswith(k)), kilde)
+        p["kilder"] = [q for q in p.get("kilder") or [] if not q.get("navn", "").lower().startswith(k)]
+        for x in slet:
+            q = self.personer.get(x)
+            if q and x != pid:
+                self.log_tilfoej(af, f"Slettede {q.get('fornavn', '')} {q.get('efternavn', '')} (kom fra en forkert kobling til {navn})")
+                self.slet_person(x)
+        for g in list(self.forslag.values()):
+            if g["status"] == "afventer" and g["til"] == pid and g["kilde"]["navn"].lower() == k:
+                if g["type"] == "match":
+                    self.afvist.add(self.forslag_noegle(g))
+                del self.forslag[g["id"]]
+        if eid:
+            self.afvist.add(self.forslag_noegle({"type": "match", "til": pid, "rolle": "", "kilde": {"navn": navn, "id": eid}}))
+        for n in (k, k + "_rel"):
+            self.tjek.setdefault(pid, {}).pop(n, None)
+        self.log_tilfoej(af, f"Fjernede koblingen mellem {p.get('fornavn', '')} {p.get('efternavn', '')} og {navn}")
+        return len(slet)
+
     def _flet(self, pid: str, data: dict, k_link: dict) -> None:
         """Læg oplysninger fra en kilde ind på en person. Kun tomme felter udfyldes."""
         p = self.personer[pid]

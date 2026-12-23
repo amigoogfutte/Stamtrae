@@ -1,6 +1,7 @@
 """Handlinger i Home Assistant, så personer kan slås op og lægges ind uden at åbne appen. Kun for administratorer.
 
 - stamtrae.hent:    hele træet i kort form (navne, årstal, noter og bånd)
+- stamtrae.afkobl:  fjern en forkert kobling til en kilde, og de personer der kom med den
 - stamtrae.tilfoej: nye personer, bånd og rettelser. Alt tjekkes først, og der gemmes en kopi af træet, så det kan fortrydes.
 """
 
@@ -30,6 +31,8 @@ TILFOEJ = vol.Schema({
     vol.Optional("rettelser", default=list): [vol.Schema({vol.Required("id"): str, vol.Required("data"): vol.All(dict, vol.Length(min=1))})],
 })
 
+AFKOBL = vol.Schema({vol.Required("id"): str, vol.Required("kilde"): str, vol.Optional("slet", default=list): [str], vol.Optional("kun_vis", default=False): bool})
+
 
 def registrer(hass: HomeAssistant, app: App) -> None:
     async def _bruger(call: ServiceCall) -> str:
@@ -46,7 +49,7 @@ def registrer(hass: HomeAssistant, app: App) -> None:
         ud = {}
         for pid, p in t.personer.items():
             far, mor = t.far_mor(pid)
-            d = {k: p[k] for k in ("fornavn", "efternavn", "koen", "foedt", "doed", "lever", "erhverv", "noter") if p.get(k) not in (None, "", {})}
+            d = {k: p[k] for k in ("fornavn", "efternavn", "koen", "foedt", "doed", "lever", "erhverv", "noter", "kilder", "eksterne") if p.get(k) not in (None, "", {})}
             d.update({k: v for k, v in (("far", far), ("mor", mor), ("partnere", t.partnere(pid)), ("boern", t.boern(pid)),
                                         ("soeskende", t.soeskende(pid))) if v})
             ud[pid] = d
@@ -98,5 +101,23 @@ def registrer(hass: HomeAssistant, app: App) -> None:
             await app.gem()
         return {"ider": ider, "kopi": kopi, "ver": t.ver}
 
+    async def _afkobl(call: ServiceCall) -> dict:
+        af = await _bruger(call)
+        t, pid, kilde = app.trae, call.data["id"], call.data["kilde"]
+        if pid not in t.personer:
+            raise ServiceValidationError(f"Kender ikke {pid}")
+        async with app.laas:
+            via = t.kommet_via(pid, kilde)
+            navne = {x: f"{t.personer[x].get('fornavn', '')} {t.personer[x].get('efternavn', '')}".strip() for x in via}
+            if call.data["kun_vis"]:
+                return {"kom_med": navne, "eksterne": t.personer[pid].get("eksterne") or {}}
+            if ukendt := set(call.data["slet"]) - set(via):
+                raise ServiceValidationError(f"Kom ikke med koblingen: {', '.join(sorted(ukendt))}")
+            kopi = await hass.async_add_executor_job(t.kopi, "foer-afkobling")
+            t.afkobl(pid, kilde, call.data["slet"], af)
+            await app.gem()
+        return {"slettet": {x: navne[x] for x in call.data["slet"]}, "kopi": kopi, "ver": t.ver}
+
+    hass.services.async_register(DOMAIN, "afkobl", _afkobl, schema=AFKOBL, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "hent", _hent, schema=vol.Schema({}), supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, "tilfoej", _tilfoej, schema=TILFOEJ, supports_response=SupportsResponse.OPTIONAL)

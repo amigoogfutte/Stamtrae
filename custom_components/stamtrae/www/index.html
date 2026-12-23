@@ -946,6 +946,7 @@ function visPanel(pid){
       ${(p.kilder||[]).length||eks.wikitree||eks.wikidata?`<h3>Kilder</h3>${(p.kilder||[]).map(k=>`<div style="margin:4px 0">📄 ${k.url?`<a href="${hr(k.url)}" target="_blank" rel="noopener">${esc(k.navn||k.url)}</a>`:esc(k.navn)}</div>`).join("")}
         ${eks.wikitree&&!(p.kilder||[]).some(k=>(k.url||"").includes(eks.wikitree))?`<div>🔗 <a href="https://www.wikitree.com/wiki/${esc(eks.wikitree)}" target="_blank" rel="noopener">WikiTree ${esc(eks.wikitree)}</a></div>`:''}
         ${eks.wikidata&&!(p.kilder||[]).some(k=>(k.url||"").includes(eks.wikidata))?`<div>🔗 <a href="https://www.wikidata.org/wiki/${esc(eks.wikidata)}" target="_blank" rel="noopener">Wikidata ${esc(eks.wikidata)}</a></div>`:''}`:''}
+      ${["wikitree","wikidata"].filter(k=>eks[k]).map(k=>`<button class="knap lille fare" data-afkobl="${k}" style="margin:6px 6px 0 0">✂️ Det er ikke den samme på ${k==="wikitree"?"WikiTree":"Wikidata"}</button>`).join("")}
       ${eks.geni?`<div>🔗 <a href="https://www.geni.com/profile/index/${esc(encodeURIComponent(eks.geni))}" target="_blank" rel="noopener">Samme person på Geni</a></div>`:''}${eks.familysearch?`<div>🔗 <a href="https://www.familysearch.org/tree/person/details/${esc(encodeURIComponent(eks.familysearch))}" target="_blank" rel="noopener">Samme person på FamilySearch</a></div>`:''}
       <h3>🌐 Søg videre</h3><div class="linkgitter">${kildeLinks(p)}</div>
       <div class="raekke" style="margin-top:22px;justify-content:space-between">${pid!==T.rod?'<button class="knap lille" data-h="mig">⭐ Det er mig</button>':'<span></span>'}<button class="knap lille fare" data-h="slet">🗑 Slet person</button></div>
@@ -956,6 +957,7 @@ function visPanel(pid){
   pn.querySelectorAll(".chip[data-pid]").forEach(c=>c.onclick=e=>{ if(e.target.dataset.fjern) return; aabnPanel(c.dataset.pid); });
   pn.querySelectorAll("[data-fjern]").forEach(x=>x.onclick=async e=>{ e.stopPropagation(); if(!confirm("Fjern båndet mellem "+navn(p)+" og "+navnId(x.dataset.fjern)+"? Personerne bliver i træet.")) return;
     try{ await post("/relation",{a:pid,b:x.dataset.fjern,handling:"fjern"}); await opdater(true); }catch(er){ toast(er.message); } });
+  pn.querySelectorAll("[data-afkobl]").forEach(b=>b.onclick=()=>afkobl(pid,b.dataset.afkobl));
   pn.querySelectorAll("[data-tilf]").forEach(c=>c.onclick=()=>tilfoejSlaegtning(pid,c.dataset.tilf));
   pn.querySelectorAll("[data-h]").forEach(b=>b.onclick=async()=>{ const h=b.dataset.h;
     if(h==="ret") redigerPerson(pid,{});
@@ -970,6 +972,19 @@ function visPanel(pid){
       try{ await post("/slet",{id:pid}); lukPanel(); await opdater(true); toast("Slettet"); }catch(e){ toast(e.message); } }
   });
   bindKopier(pn);
+}
+async function afkobl(pid,kilde){
+  const kn=kilde==="wikitree"?"WikiTree":"Wikidata"; let v;
+  try{ const r=await api(API+"/afkobl?id="+pid+"&kilde="+kilde); v=await r.json(); if(!r.ok) throw new Error(v.message||"Fejl"); }catch(e){ toast(e.message); return; }
+  const l=v.kom_med||[];
+  aabnDialog(`<h2 style="font-size:19px;margin-right:30px">Er ${esc(navnId(pid))} ikke den samme som på ${kn}?</h2>
+    <p class="muted">Koblingen fjernes, og fundet bliver ikke foreslået igen.${l.length?` Disse ${l.length} kom ind i træet på grund af koblingen. Fjern fluebenet ved dem, der skal blive.`:''}</p>
+    ${l.map(x=>`<label class="tjek"><input type="checkbox" data-x="${x}" checked> <span>${esc(navnId(x))} <span class="muted">${esc(aarTekst(P()[x]))}</span></span></label>`).join("")}
+    <p class="muted">Der gemmes en kopi af træet først (⚙️ → Import/eksport → Kopier).</p>
+    <div class="knapper"><button class="knap" id="afNej">Annullér</button><button class="knap prim" id="afJa">✂️ Fjern koblingen</button></div>`);
+  $("afNej").onclick=lukDialog;
+  $("afJa").onclick=async()=>{ const slet=[...$("dialogBoks").querySelectorAll("[data-x]:checked")].map(x=>x.dataset.x); $("afJa").disabled=true;
+    try{ const j=await post("/afkobl",{id:pid,kilde,slet}); lukDialog(); await opdater(true); toast(`Koblingen er fjernet${j.slettet?" og "+j.slettet+" personer slettet":""}`,4000); }catch(e){ $("afJa").disabled=false; toast(e.message); } };
 }
 function vaelgFoto(pid){ const i=document.createElement("input"); i.type="file"; i.accept="image/*";
   i.onchange=async()=>{ const f=i.files[0]; if(!f) return; toast("Lægger billedet op …");

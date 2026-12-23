@@ -401,6 +401,36 @@ def score_match(mine: dict, deres: dict) -> tuple[int, list[str]]:
     return max(0, min(100, round(point))), grunde
 
 
+def alder_passer_ikke(foraelder: dict, barn: dict, rolle: str = "") -> str:
+    """'' hvis det kan være forælder og barn. Ellers en kort forklaring. foraelder/barn: {foedt:{dato}, doed:{dato}, koen}"""
+    f, b, d = aar((foraelder.get("foedt") or {}).get("dato")), aar((barn.get("foedt") or {}).get("dato")), aar((foraelder.get("doed") or {}).get("dato"))
+    kvinde = rolle == "mor" or foraelder.get("koen") == "K"
+    navn = (foraelder.get("fornavn") or "forælderen").split()[0]
+    if b is None:
+        return ""
+    if f is not None and b - f < 0:
+        return f"{navn} er født efter barnet"
+    if f is not None and b - f < 14:
+        return f"{navn} var kun {b - f} år, da barnet blev født"
+    if f is not None and b - f > (54 if kvinde else 85):
+        return f"{navn} var {b - f} år, da barnet blev født"
+    if d is not None and b > d + (0 if kvinde else 1):
+        return f"{navn} døde, før barnet blev født"
+    return ""
+
+
+_KILDEN_TVIVLER = re.compile(r"\b(wrong|mistake|belongs?|doesn'?t|didn'?t|duplicate|not (?:the|his|her|their)|forkert|fejl)\b", re.I)
+
+
+def kilden_tvivler(person: dict) -> str:
+    """Nogle skriver en bemærkning i stedfeltet, fx »I was wrong about this child«. Returnerer den, hvis kilden selv er i tvivl."""
+    for felt in ("foedt", "doed"):
+        s = (person.get(felt) or {}).get("sted", "")
+        if _KILDEN_TVIVLER.search(s):
+            return s[:120]
+    return ""
+
+
 # ------------------------------------------------------------------ fri søgetekst
 
 

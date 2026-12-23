@@ -22,3 +22,27 @@ tilfoej:
       description: "Liste med hvem, rolle og til: hvem bliver far, mor, foraelder, partner eller barn af til."
       selector:
         object:
+afkobl:
+  name: Fjern en forkert kobling
+  description: Fjerner koblingen mellem en person og en kilde, og de personer der kom med den. Der gemmes en kopi af træet først. Kun for administratorer.
+  fields:
+    id:
+      name: Person
+      required: true
+      selector:
+        text:
+    kilde:
+      name: Kilde
+      required: true
+      example: wikitree
+      selector:
+        text:
+    slet:
+      name: Slet disse
+      description: "Id på de personer der kom med koblingen og skal slettes. Brug »Vis kun« for at se dem først."
+      selector:
+        object:
+    kun_vis:
+      name: Vis kun
+      selector:
+        boolean:
