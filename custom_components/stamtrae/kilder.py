@@ -40,27 +40,42 @@ FEJL = (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeErr
 WT_FELTER = "Id,Name,FirstName,MiddleName,LastNameAtBirth,LastNameCurrent,LastNameOther,RealName,Gender,BirthDate,DeathDate,BirthLocation,DeathLocation,Father,Mother,PhotoData,IsLiving,Privacy"
 
 
-class Opslag:
-    """HTTP med høflig fart (højst ét kald i sekundet pr. side) og tæller."""
+# Wikipedia og Wikidata deler kvote, så de deler også fart
+FAELLES_KVOTE = {"wikipedia": "wikimedia", "wikidata": "wikimedia"}
 
-    def __init__(self, session: aiohttp.ClientSession) -> None:
+
+class Opslag:
+    """HTTP med høflig fart og tæller. Beder en side om en pause (429/503), ventes der så længe, den siger, og så prøves der én gang til."""
+
+    def __init__(self, session: aiohttp.ClientSession, mellemrum: float = 1.0, maks_pause: float = 8) -> None:
         self.s = session
+        self.mellemrum = mellemrum
+        self.maks_pause = maks_pause
         self.antal = 0
         self.pr_side: dict[str, int] = {}
         self._naeste: dict[str, float] = {}
 
     async def json(self, url: str, params, side: str):
-        nu = time.monotonic()
-        start = max(nu, self._naeste.get(side, 0))
-        self._naeste[side] = start + 1.0
-        if start > nu:
-            await asyncio.sleep(start - nu)
-        self.antal += 1
-        self.pr_side[side] = self.pr_side.get(side, 0) + 1
-        async with self.s.get(url, params=params, headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-                              timeout=aiohttp.ClientTimeout(total=30)) as r:
-            r.raise_for_status()
-            return await r.json(content_type=None)
+        kvote = FAELLES_KVOTE.get(side, side)
+        for forsoeg in (1, 2):
+            nu = time.monotonic()
+            start = max(nu, self._naeste.get(kvote, 0))
+            self._naeste[kvote] = start + self.mellemrum
+            if start > nu:
+                await asyncio.sleep(start - nu)
+            self.antal += 1
+            self.pr_side[side] = self.pr_side.get(side, 0) + 1
+            async with self.s.get(url, params=params, headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+                                  timeout=aiohttp.ClientTimeout(total=30)) as r:
+                if r.status in (429, 503) and forsoeg == 1:
+                    v = r.headers.get("Retry-After", "")
+                    pause = float(v) if v.isdigit() else 5.0
+                    if pause <= self.maks_pause:
+                        self._naeste[kvote] = time.monotonic() + pause + 0.5
+                        continue
+                r.raise_for_status()
+                return await r.json(content_type=None)
+        return None
 
 
 # ==================================================================== WikiTree
@@ -260,7 +275,11 @@ async def wd_soeg(op: Opslag, besk: dict) -> dict[str, dict]:
                                         "srprop": "", "format": "json"}, "wikidata")
     ids += [x["title"] for x in ((svar or {}).get("query") or {}).get("search", []) if re.fullmatch(r"Q\d+", x.get("title", ""))]
     ids = list(dict.fromkeys(ids))[:25]
-    return await wd_til_personer(op, await wd_hent(op, ids)) if ids else {}
+    ents = await wd_hent(op, ids) if ids else {}
+    a = aar((besk.get("foedt") or {}).get("dato"))
+    if a:  # forkert århundrede: spar siden for at slå stederne op
+        ents = {q: e for q, e in ents.items() if abs((aar(_wd_dato(e, "P569")) or a) - a) <= 5}
+    return await wd_til_personer(op, ents) if ents else {}
 
 
 # ==================================================================== omtaler: aviser, Wikipedia og Lex
@@ -287,7 +306,7 @@ def _navnemoenster(besk: dict) -> re.Pattern:
             if a in o and "(?:" not in o:
                 o = o.replace(a, b)
         return re.sub(r"^peders", "pe[dt]ers", o)
-    dele = [x for x in (besk.get("fornavn", "") + " " + besk.get("efternavn", "")).split() if x]
+    dele = [x for x in re.split(r"[\s.]+", besk.get("fornavn", "") + " " + besk.get("efternavn", "")) if x]
     return re.compile(r"\b" + r"[\s.,]+(?:[\w.]+\s+)?".join(ordet(x) for x in dele) + r"\b", re.I)
 
 
@@ -324,9 +343,12 @@ def _livsspand(besk: dict) -> tuple[int, int] | None:
     return (f, d or f + 90) if f else None
 
 
+AVIS_FELTER = ("link", "recordID", "timestamp", "fulltext_org", "familyId", "lplace")
+
+
 async def aviser_soeg(op: Opslag, besk: dict, maks: int = 5) -> list[dict]:
     """Danske aviser fra Mediestream. Kun aviser over 140 år er åbne for programmer."""
-    spand = _livsspand(besk)
+    spand, tjek = _livsspand(besk), besk.get("tjek")
     if not besk.get("fornavn") or not besk.get("efternavn") or not spand:
         return []
     fra, til = spand[0] + 15, min(spand[1] + 2, date.today().year - 141)
@@ -339,11 +361,11 @@ async def aviser_soeg(op: Opslag, besk: dict, maks: int = 5) -> list[dict]:
     q = f'"{navn}" AND py:[{fra} TO {til}]'
     if steder:
         q += " AND (" + " OR ".join(f'"{s}"' for s in dict.fromkeys(x.replace('"', "") for x in steder)) + ")"
-    params = [("query", q), *(("fields", f) for f in ("link", "recordID", "timestamp", "fulltext_org", "familyId", "lplace")), ("max", "40"),
-              ("structure", "content"), ("format", "JSON")]
-    svar = await op.json(AVISER_API, params, "aviser")
+    params = [("query", q), *(("fields", f) for f in AVIS_FELTER), ("max", "40"), ("structure", "content"), ("format", "JSON")]
+    raa = svar = await op.json(AVISER_API, params, "aviser")
     if isinstance(svar, dict):
         svar = next((v for v in svar.values() if isinstance(v, list)), [])
+    svar = [dict(zip(AVIS_FELTER, x)) if isinstance(x, list) else x for x in svar or []]
     ud = []
     for x in svar or []:
         if not isinstance(x, dict):
@@ -361,6 +383,10 @@ async def aviser_soeg(op: Opslag, besk: dict, maks: int = 5) -> list[dict]:
         avis = re.sub(r"\d+", "", str(en("familyId"))).strip().capitalize() or "Avis"
         ud.append({"kilde": {"navn": KILDER["aviser"]["navn"], "id": str(en("recordID") or en("link")), "url": str(en("link")), "titel": f"{avis} {_dk_dato(dag)}"},
                    "uddrag": udsnit, "score": score, "grunde": grunde, "aar": aar(dag)})
+    if not ud and tjek:  # kun ved kildetjekket med H.C. Andersen: vis hvordan svaret ser ud, så fejlen kan findes
+        foerste = svar[0] if svar else raa
+        _LOGGER.warning("Stamtræ: aviserne gav %s rækker, men ingen kunne bruges. Første: %s", len(svar),
+                        {k: str(v)[:80] for k, v in foerste.items()} if isinstance(foerste, dict) else repr(foerste)[:200])
     return _bedste(ud, maks)
 
 
@@ -460,7 +486,7 @@ class Udforsker:
         t = self.trae
         til = t.indst.get("kilder") or {}
         min_score = int(t.indst.get("min_score") or 60)
-        op = Opslag(session)
+        op = Opslag(session, mellemrum=3.0, maks_pause=65)  # i baggrunden er der god tid
         nye = 0
         kst = {k: {"opslag": 0, "nye": 0, "fejl": "", "i_traek": 0} for k in KILDER if til.get(k, True)}
         self.status.update({"koerer": True, "nye": 0, "fejl": "", "opslag": 0, "kilder": kst, "personer": 0})
@@ -486,7 +512,8 @@ class Udforsker:
                         if op.pr_side.get(k, 0) > foer:
                             st["i_traek"], st["fejl"] = 0, ""
                     except FEJL as e:
-                        st["i_traek"] += 1
+                        travlt = isinstance(e, aiohttp.ClientResponseError) and e.status in (429, 503)
+                        st["i_traek"] = 3 if travlt else st["i_traek"] + 1
                         st["fejl"] = f"HTTP {e.status}" if isinstance(e, aiohttp.ClientResponseError) else type(e).__name__
                         if st["i_traek"] == 3:
                             _LOGGER.warning("Stamtræ: %s svarer ikke rigtigt (%s) og springes over i denne runde", KILDER[k]["navn"], st["fejl"])
@@ -731,7 +758,7 @@ async def tjek_kilder(session: aiohttp.ClientSession) -> dict:
            "far": "", "mor": "", "andre": [], "skoen": None, "erhverv": "", "steder": ["Odense"]}
     r = await soeg_alt(session, hca, [k for k in KILDER if k != "aviser"])
     # i aviserne skrev de »H. C. Andersen«
-    r["kilder"].update((await soeg_alt(session, {**hca, "fornavn": "H. C.", "steder": []}, ["aviser"]))["kilder"])
+    r["kilder"].update((await soeg_alt(session, {**hca, "fornavn": "H. C.", "steder": [], "tjek": True}, ["aviser"]))["kilder"])
     for k, st in r["kilder"].items():
         if st["ok"] and not st["antal"]:
             st.update({"ok": False, "fejl": "svarer, men gav ingen fund på en kendt person"})
