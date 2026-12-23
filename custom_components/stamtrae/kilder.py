@@ -85,10 +85,8 @@ class Opslag:
                         continue
                 r.raise_for_status()
                 tekst = (await r.text(errors="replace")).strip()
-                if len(tekst) < 3:
-                    return None  # intet fundet
                 try:
-                    return json.loads(tekst, strict=False)
+                    return json.loads(tekst, strict=False)  # et tomt svar er en fejl på siden, ikke det samme som »intet fundet«
                 except ValueError:
                     if forsoeg == 1:  # prøv én gang til efter en pause
                         self._naeste[kvote] = time.monotonic() + min(20, self.maks_pause)
@@ -618,7 +616,7 @@ class Udforsker:
         if self.trae.find_ekstern(kilde["navn"].lower(), kilde["id"]):
             return 0
         return int(self.trae.tilfoej_forslag({"type": "match", "til": pid, "rolle": "", "person": kandidat, "kilde": kilde,
-                                              "score": score, "grunde": grunde, **({"familie": familie} if familie is not None else {})}))
+                                              "score": score, "grunde": grunde, **({"familie": familie, "vurderet": VURDERING} if familie is not None else {})}))
 
     async def _wt_match(self, op: Opslag, pid: str, besk: dict, min_score: int) -> int:
         vurderet = []
@@ -644,13 +642,14 @@ class Udforsker:
         return _loft(max(0, min(99, score + plus)), grunde), mere + grunde, familie_kort(mine, p)
 
     async def _genvurder(self, op: Opslag) -> None:
-        """Forslag fra før familien blev vist: hent familien, og regn sikkerheden ud igen."""
+        """Forslag, der er regnet ud på en ældre måde: hent familien, og regn sikkerheden ud igen."""
         t = self.trae
-        for f in [x for x in t.afventer() if x["type"] == "match" and x["kilde"]["navn"] == "WikiTree" and "familie" not in x and x["til"] in t.personer]:
+        for f in [x for x in t.afventer() if x["type"] == "match" and x["kilde"]["navn"] == "WikiTree" and x.get("vurderet") != VURDERING and x["til"] in t.personer]:
             p = await wt_slaegt(op, f["kilde"]["id"])
             if not p or f.get("status") != "afventer" or f["til"] not in t.personer:
                 continue
             score, grunde, f["familie"] = self._med_familie(f["til"], f["person"], p)
+            f["vurderet"] = VURDERING
             if not any("står som" in g for g in f.get("grunde") or []):  # ellers bygger det på en kobling, der er godkendt
                 f["score"], f["grunde"] = score, grunde
 
@@ -775,6 +774,7 @@ class Udforsker:
         return nye
 
 
+VURDERING = 2  # hæves, når udregningen bliver bedre, så forslag der venter, bliver regnet om
 _WT_ROLLER = (("partner", "Spouses"), ("barn", "Children"), ("foraelder", "Parents"))
 _SLAGS = {"barnet": "barn", "manden": "partner", "hustruen": "partner", "ægtefællen": "partner", "faderen": "foraelder", "moderen": "foraelder"}
 

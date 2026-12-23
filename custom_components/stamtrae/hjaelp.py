@@ -267,6 +267,12 @@ def genkend(m: dict, d: dict, rolle: str) -> int:
     faelles = {kanon(x) for x in (m.get("fornavn") or "").split()} & {kanon(x) for x in (d.get("fornavn") or "").split()}
     if navn_lighed(m.get("fornavn", ""), d.get("fornavn", "")) < (0.75 if faelles else 0.85):  # Nielsine og Hansine er to forskellige
         return 0
+    foerste, anden = m["fornavn"].split()[0], d["fornavn"].split()[0]
+    if kanon(foerste) != kanon(anden) and navn_lighed(foerste, anden) < 0.85 and len(faelles) < 2:
+        # kun et mellemnavn går igen: det skal være skrevet ens og være sjældent (Rasmus Johannes er ikke Hans Aksel)
+        ens = {norm_navn(x) for x in m["fornavn"].split()} & {norm_navn(x) for x in d["fornavn"].split()}
+        if not {kanon(x) for x in ens} - _ALMINDELIGE - _OGSAA_HYPPIGE:
+            return 0
     a, b = aar(m.get("foedt")), aar((d.get("foedt") or {}).get("dato"))
     if a and b and abs(a - b) > 3:
         return 0
