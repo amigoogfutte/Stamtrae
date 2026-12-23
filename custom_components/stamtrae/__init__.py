@@ -29,7 +29,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from . import gedcom
 from .const import APP_URL, DOMAIN, PANEL_URL_PATH, STORAGE_DIR, UDFORSK_HVER_TIME, USER_AGENT, VERSION
 from .data import Trae, nyt_id
-from .folketaelling import FilFejl, Folketaellinger, hent_disse
+from .folketaelling import FilFejl, Folketaellinger, hent_disse, mangler_sted
 from .hjaelp import norm_dato, tolk_soegning
 from .kilder import KILDER, Udforsker, ft_forslag, soeg_alt, tjek_kilder
 from .tjenester import registrer
@@ -395,7 +395,7 @@ class FolketaellingView(_View):
         a = self.app
         filer = await a.hass.async_add_executor_job(a.ft.filer)
         return self.json({"filer": filer, "mb": round(await a.hass.async_add_executor_job(a.ft.stoerrelse) / 1e6, 1), "status": a.ft_status,
-                          "hent": hent_disse(a.trae, filer), "personer": a.ft.antal})
+                          "hent": hent_disse(a.trae, filer), "mangler_sted": mangler_sted(a.trae), "personer": a.ft.antal})
 
     async def post(self, request: web.Request) -> web.Response:
         d, a = await _json(request), self.app

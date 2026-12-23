@@ -31,6 +31,7 @@ Under **🔎 Udforsk → 📜 Folketællinger** kan du lægge folketællinger in
 
 - Programmet foreslår, hvilke sogne og år du skal hente først ud fra dit træ.
 - Filen kan være `.csv`, `.txt` eller en `.zip` med flere. Kolonnerne genkendes af sig selv, og du kan rette dem, før filen læses ind.
+- Søg på et efternavn alene, og få alle husstande med navnet, også med gammel stavemåde (Fløjborg/Fløiborg).
 - Både den automatiske søgning og »Søg overalt« leder i dem. Fund vises med **hele husstanden**, og står der familie, du allerede har i træet, tæller det med i sikkerheden.
 - Godkender du et fund, gemmes folketællingen som kilde, og forældre, ægtefælle og børn i husstanden kommer som nye forslag. Plejebørn, tjenestefolk og svigerfamilie bliver ikke foreslået.
 - Filerne ligger kun i din Home Assistant (`/config/stamtrae/folketaelling.db`). Rigsarkivets vilkår: kun privat brug, undervisning og forskning, og data må ikke gives videre.

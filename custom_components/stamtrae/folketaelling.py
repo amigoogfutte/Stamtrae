@@ -15,6 +15,7 @@ import sqlite3
 import time
 import zipfile
 from collections.abc import Callable, Iterator
+from difflib import SequenceMatcher
 from functools import lru_cache
 from pathlib import Path
 
@@ -188,6 +189,7 @@ class Folketaellinger:
     def __init__(self, mappe: str | Path) -> None:
         self.sti = Path(mappe) / "folketaelling.db"
         self.antal = 0
+        self._navne: dict[str, list[str]] = {}  # efternavn -> stavemåder der findes i folketællingerne
 
     def _db(self) -> sqlite3.Connection:
         self.sti.parent.mkdir(parents=True, exist_ok=True)
@@ -197,6 +199,8 @@ class Folketaellinger:
         return db
 
     def load(self) -> None:
+        self._navne = {}
+        self.antal = 0
         if self.sti.exists():
             self.antal = sum(f["antal"] for f in self.filer())
 
@@ -335,6 +339,38 @@ class Folketaellinger:
             ud[0]["rolle"] = ""
         return ud
 
+    def _stavemaader(self, db: sqlite3.Connection, efternavn: str) -> list[str]:
+        """Fløjborg → også Fløiborg, Flöyborg og Fløjbjerg. Kun for navne der ikke er -sen-navne, for dem er der styr på i forvejen."""
+        o = efternavn.split()[-1]
+        if pt := patronym(o):
+            return [pt]
+        n = norm_navn(o)
+        if n not in self._navne:
+            blød = lambda x: x.replace("j", "i").replace("v", "u")  # noqa: E731
+            alle = [r[0] for r in db.execute("SELECT DISTINCT ek FROM p WHERE ek >= ? AND ek < ?", (n[:1], n[:1] + "\uffff"))] if len(n) > 3 else []
+            self._navne[n] = [n] + [x for x in alle if x != n and abs(len(x) - len(n)) <= 2 and SequenceMatcher(None, blød(n), blød(x)).ratio() >= 0.86][:15]
+        return self._navne[n]
+
+    def _kun_efternavn(self, db: sqlite3.Connection, besk: dict, maks: int) -> list[dict]:
+        """Alle husstande med et (sjældent) efternavn. Én linje pr. husstand."""
+        eks = self._stavemaader(db, besk["efternavn"])
+        sql = ("SELECT p.*, s.navn AS sognnavn, s.herred, s.amt FROM p JOIN sogne s ON s.id=p.sogn WHERE "
+               f"ek IN ({','.join('?' * len(eks))})")
+        arg: list = [*eks]
+        if f := aar((besk.get("foedt") or {}).get("dato")):
+            sql += " AND fa BETWEEN ? AND ?"
+            arg += [f - 4, f + 4]
+        steder, ud, set_ = sted_ord(*(besk.get("steder") or [])), [], set()
+        for r in db.execute(sql + " ORDER BY id LIMIT 2000", arg).fetchall():
+            if (r["fil"], r["hus"]) in set_ or (steder and not steder & sted_ord(r["sognnavn"], r["foedested"] or "", r["sted"] or "")):
+                continue
+            set_.add((r["fil"], r["hus"]))
+            x = self._pak(r, self._husstand(db, r))
+            ens = r["ek"] == eks[0]
+            x.update({"score": 75 if ens else 60, "grunde": ["efternavnet passer" if ens else "efternavnet ligner"]})
+            ud.append(x)
+        return sorted(ud, key=lambda x: (-x["score"], x["aar"]))[:maks]
+
     def soeg(self, besk: dict, familie: list[dict] | None = None, maks: int = 8, pr_aar: int = 1, min_score: int = 0) -> list[dict]:
         """Find en person i de folketællinger der er lagt ind. familie = [{fornavn, efternavn, foedt, rolle}] fra træet."""
         if not self.antal:
@@ -343,10 +379,20 @@ class Folketaellinger:
         efter = [x for x in [besk.get("efternavn", ""), *(besk.get("andre") or [])] if x]
         if besk.get("far") and patronym(efter[0] if efter else "") != kanon(besk["far"].split()[0]):
             efter.append(besk["far"].split()[0].rstrip("s") + "sen")
+        if not fornavne and besk.get("efternavn"):
+            db = self._db()
+            try:
+                return self._kun_efternavn(db, besk, 20)
+            finally:
+                db.close()
         if not fornavne or not efter:
             return []
         fks = list(dict.fromkeys(kanon(x) for x in fornavne[:2]))
-        eks = list(dict.fromkeys(patronym(x.split()[-1]) or norm_navn(x.split()[-1]) for x in efter))
+        db = self._db()
+        try:
+            eks = list(dict.fromkeys(y for x in efter for y in self._stavemaader(db, x)))
+        finally:
+            db.close()
         f_aar, d_aar = aar((besk.get("foedt") or {}).get("dato")), aar((besk.get("doed") or {}).get("dato"))
         sql = f"SELECT p.*, s.navn AS sognnavn, s.herred, s.amt FROM p JOIN sogne s ON s.id=p.sogn WHERE fk IN ({','.join('?' * len(fks))}) AND ek IN ({','.join('?' * len(eks))})"
         arg: list = [*fks, *eks]
@@ -371,6 +417,17 @@ class Folketaellinger:
             pr[x["aar"]] = pr.get(x["aar"], 0) + 1
             ud.append(x)
         return ud[:maks]
+
+    def _pak(self, r: sqlite3.Row, hus: list[dict]) -> dict:
+        """Et fund i den form, som appen og forslagene bruger."""
+        dele = r["navn"].split()
+        p = {"fornavn": " ".join(dele[:-1]) or r["navn"], "efternavn": dele[-1] if len(dele) > 1 else "", "koen": r["koen"],
+             "foedt": {"dato": r["foedt"] or (f"ca. {r['fa']}" if r["fa"] else ""), "sted": _sted(r["foedested"], r["sognnavn"])}}
+        if r["erhverv"] and not (KONE.search(r["erhverv"].lower()) or BARN.search(r["erhverv"].lower())):
+            p["erhverv"] = r["erhverv"]
+        omr = ", ".join(x for x in (r["sted"], f"{r['sognnavn']}{'' if 'sogn' in r['sognnavn'].lower() or not r['sognnavn'] else ' Sogn'}", r["herred"] and f"{r['herred'].replace(' Herred', '')} Herred") if x)
+        return {"kilde": {"navn": KILDE, "id": f"{r['aar']}-{r['noegle']}", "url": "", "titel": f"Folketælling {r['aar']} · {omr}"}, "aar": r["aar"], "person": p,
+                "husstand": hus[:24], "sogn": r["sognnavn"]}
 
     def _vurder(self, db: sqlite3.Connection, besk: dict, familie: list[dict], r: sqlite3.Row) -> dict | None:
         dele = r["navn"].split()
@@ -407,11 +464,7 @@ class Folketaellinger:
             if len(d) > 3 and d.split(",")[0] in (r["erhverv"] or "").lower():
                 score += 5
                 grunde.append("erhvervet passer")
-        omr = ", ".join(x for x in (r["sted"], f"{r['sognnavn']}{'' if 'sogn' in r['sognnavn'].lower() or not r['sognnavn'] else ' Sogn'}", r["herred"] and f"{r['herred'].replace(' Herred', '')} Herred") if x)
-        if r["erhverv"] and not (KONE.search(r["erhverv"].lower()) or BARN.search(r["erhverv"].lower())):
-            p["erhverv"] = r["erhverv"]
-        return {"kilde": {"navn": KILDE, "id": f"{r['aar']}-{r['noegle']}", "url": "", "titel": f"Folketælling {r['aar']} · {omr}"}, "aar": r["aar"], "person": p,
-                "husstand": hus[:24], "sogn": r["sognnavn"], "score": max(0, min(97, score)), "grunde": grunde}
+        return {**self._pak(r, hus), "score": max(0, min(97, score)), "grunde": grunde}
 
 
 def slaegt_i_husstanden(hus: list[dict]) -> list[tuple[str, dict, str]]:
@@ -478,3 +531,16 @@ def hent_disse(trae, filer: list[dict]) -> list[dict]:
                 u["navne"].append(navn)
     ud_ = sorted(ud.values(), key=lambda u: -sum(u["aar"].values()))[:8]
     return [{"sogn": u["sogn"], "aar": sorted(u["aar"]), "navne": u["navne"][:4], "flere": max(0, len(u["navne"]) - 4)} for u in ud_]
+
+
+def mangler_sted(trae) -> list[str]:
+    """Afdøde der levede i folketællingernes tid, men hvor der ikke står noget sted – så programmet ved ikke, hvilket sogn der skal hentes."""
+    ud = []
+    for pid, p in trae.personer.items():
+        if trae.lever(pid):
+            continue
+        b = trae.beskriv(pid)
+        f = aar(b["foedt"].get("dato")) or b["skoen"]
+        if f and f <= AAR_HELE_LANDET[-1] and not b["steder"]:
+            ud.append((f, f"{p.get('fornavn', '')} {p.get('efternavn', '')}".strip() + f" ({'' if aar(b['foedt'].get('dato')) else 'ca. '}{f})"))
+    return [x for _, x in sorted(ud)][:8]
