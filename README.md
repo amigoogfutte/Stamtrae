@@ -12,19 +12,32 @@ Programmet søger selv efter dine aner på nettet og lægger alt, hvad det finde
 - **＋-knopperne** i enderne af grenene tilføjer en far eller mor. En **gylden knop 🍃** betyder, at der ligger forslag klar.
 - **⤓** gemmer træet som et billede (PNG).
 
+## Søg overalt
+
+Under **🔎 Udforsk** (eller i søgefeltet øverst) skriver du det, du ved, fx `Jens Hansen f. 1850 i Vildbjerg`. Så spørges alle kilder på én gang:
+
+| Kilde | Hvad den giver |
+|---|---|
+| **WikiTree** | Personer med forældre, ægtefæller og børn, og hele grene af aner |
+| **Wikidata** | Kendte personer, adel, præster og kongehuse, og links til samme person på WikiTree, Geni og FamilySearch |
+| **Gamle aviser** | Omtaler i danske aviser, der er over 140 år gamle (Mediestream, Det Kgl. Bibliotek) |
+| **Wikipedia** og **Lex** | Omtaler i artikler og Dansk Biografisk Leksikon |
+
+Samme person fundet flere steder vises kun én gang. Er en side nede, svarer de andre stadig, og du kan se hvilken det er. Under ⚙️ → Søgning kan du slå kilder til og fra og tjekke, om de svarer.
+
 ## Programmet udforsker selv
 
 Hver 6. time gennemgår programmet træet fra dig og opad. Det sker også lige efter, at du har godkendt noget.
 
-1. For hver **afdød** person søger det efter den samme person på **WikiTree** og **Wikidata**. Navne sammenlignes med danske stavemåder (Christen/Kristen, Pedersen/Petersen, -søn/-sen, aa/å …), og så vurderes fødselsår, dødsår, sted og forældrenes navne.
-2. Et fund bliver et **forslag** med en sikkerhed i procent og en begrundelse, fx »fødselsår 1860 passer«.
-3. Godkender du, at det er den samme person, hentes forældre, ægtefæller og børn derfra som nye forslag. Sådan vokser træet generation for generation.
-4. Intet kommer ind i træet uden godkendelse. Afviste forslag kommer ikke igen.
+1. For hver **afdød** person søges der i alle kilderne. Der søges også med gamle stavemåder (Christen/Kresten/Christian), -datter og -sen, faderens navn og navnet som gift. Mangler fødselsåret, bruges familiens årstal til et skøn.
+2. Et fund bliver et **forslag** med en sikkerhed i procent og en begrundelse, fx »fødselsdagen passer på dagen«. Er det et almindeligt navn som Jens Pedersen, står der en advarsel.
+3. Godkender du, at det er den samme person, hentes forældre, ægtefæller og børn derfra som nye forslag. Kender WikiTree flere generationer, får du også **hele grenen** (op til 8 generationer) som ét forslag.
+4. Intet kommer ind i træet uden godkendelse, og en gren overskriver aldrig en person, der allerede står på pladsen. Afviste forslag kommer ikke igen.
 
 Levende personer søges der ikke efter. Det kan slås fra under ⚙️, men det anbefales ikke.
 
-### Andre gratis kilder
-Ved hver person er der knapper til **FamilySearch, Danish Family Search, Link-Lives, Arkivalieronline, WikiTree, Geni, MyHeritage, Københavns Stadsarkiv og Google**. Navnet er udfyldt der, hvor siden tillader det. Ellers kopieres navnet, så du kan sætte det ind i søgefeltet.
+### Arkiver du selv søger i
+Ved hver person og hver søgning er der knapper til **Link-Lives, FamilySearch, Danish Family Search, Arkivalieronline, Geni, MyHeritage, Københavns Stadsarkiv, Mediestream, Arkiv.dk, Udvandrerarkivet, Find a Grave** m.fl. Navnet er udfyldt der, hvor siden tillader det. Ellers kopieres navnet, så du kan sætte det ind i søgefeltet.
 
 ## Godkend
 
@@ -46,7 +59,7 @@ Datoer kan skrives som `2.3.1850`, `2. marts 1850`, `1850` eller `ca. 1850`.
 
 - **Importér**: Eksportér dit træ fra MyHeritage, Geni, Ancestry, FamilySearch eller et slægtsprogram som `.ged`, og læg det ind under ⚙️ → Import/eksport.
 - **Eksportér**: Hent hele træet som `stamtrae.ged`.
-- Før hver import gemmes en kopi af træet, så du kan gendanne det.
+- Før hver import, og før en hel gren tilføjes, gemmes en kopi af træet, så du kan gendanne det.
 
 ## Installation
 
@@ -59,4 +72,5 @@ Datoer kan skrives som `2.3.1850`, `2. marts 1850`, `1850` eller `ca. 1850`.
 ## Data
 
 - Træet ligger i `/config/stamtrae/stamtrae.json`, og fotos ligger i `/config/stamtrae/fotos/`. Begge kommer med i Home Assistants backup.
-- Til WikiTree og Wikidata sendes kun navn, år og sted på **afdøde** personer, når der søges, og højst ét opslag i sekundet.
+- Til kilderne sendes kun navn, år og sted (til WikiTree også forældrenes fornavne) på **afdøde** personer, når programmet selv søger, og højst ét opslag i sekundet pr. side. Søger du selv, sendes det, du skriver.
+- »Tjek om kilderne svarer« spørger kun efter H.C. Andersen.

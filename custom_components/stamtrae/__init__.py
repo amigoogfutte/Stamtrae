@@ -1,7 +1,7 @@
 """Stamtræ: slægtsforskning i Home Assistant.
 
-Personer og familier gemmes i /config/stamtrae/. Programmet udforsker WikiTree og Wikidata i baggrunden og lægger
-alt, hvad det finder, i en kø til godkendelse. Når der er nye forslag, sendes en notifikation til de valgte telefoner.
+Personer og familier gemmes i /config/stamtrae/. Programmet udforsker slægtssider og arkiver i baggrunden (se kilder.py) og
+lægger alt, hvad det finder, i en kø til godkendelse. Når der er nye forslag, sendes en notifikation til de valgte telefoner.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import re
+import time
 from datetime import timedelta
 from pathlib import Path
 
@@ -20,18 +21,20 @@ from homeassistant.components import frontend
 from homeassistant.components.http import HomeAssistantView, StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
-from homeassistant.core import CoreState, HomeAssistant
+from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
 from . import gedcom
 from .const import APP_URL, DOMAIN, PANEL_URL_PATH, STORAGE_DIR, UDFORSK_HVER_TIME, USER_AGENT, VERSION
 from .data import Trae, nyt_id
-from .kilder import Udforsker, manuel_soeg
+from .hjaelp import norm_dato, tolk_soegning
+from .kilder import KILDER, Udforsker, soeg_alt, tjek_kilder
 
 _LOGGER = logging.getLogger(__name__)
 WWW = Path(__file__).parent / "www"
 ID_RE = re.compile(r"^[0-9a-f]{10}$")
+MOTOR = 2  # hæves når søgningen er blevet så meget bedre, at alle personer skal søges igen
 
 
 class App:
@@ -43,6 +46,7 @@ class App:
         self.udf = Udforsker(self.trae)
         self.laas = asyncio.Lock()
         self._venter_udforsk = None
+        self.kildetjek: dict = {}
 
     @property
     def fotomappe(self) -> Path:
@@ -51,10 +55,18 @@ class App:
     async def gem(self) -> None:
         await self.hass.async_add_executor_job(self.trae.gem)
 
+    async def tjek(self) -> dict:
+        """Spørg alle kilder om en kendt person og husk hvem der svarede."""
+        k = await tjek_kilder(async_get_clientsession(self.hass))
+        self.kildetjek = {"tid": int(time.time()), "kilder": k}
+        return self.kildetjek
+
     async def udforsk(self, kun: str | None = None) -> None:
         if not self.trae.personer:
             return
         if self.udf.koerer:
+            if kun:  # vent til den igangværende runde er færdig, så ønsket ikke går tabt
+                self.udforsk_snart(kun, 20)
             return
         foer = {f["id"] for f in self.trae.afventer()}
         nye = await self.udf.koer(async_get_clientsession(self.hass), self.gem, kun)
@@ -67,6 +79,7 @@ class App:
         if self._venter_udforsk:
             self._venter_udforsk()
 
+        @callback
         def _koer(_now) -> None:
             self._venter_udforsk = None
             self.hass.async_create_background_task(self.udforsk(kun), "stamtrae_udforsk")
@@ -77,7 +90,12 @@ class App:
         if not tjenester or not nye:
             return
         alle = len(self.trae.afventer())
-        navne = ", ".join(sorted({(f["person"].get("fornavn", "") + " " + f["person"].get("efternavn", "")).strip() for f in nye})[:4])
+
+        def navn(f: dict) -> str:
+            p = f["person"] if f["person"].get("fornavn") or f["person"].get("efternavn") else self.trae.personer.get(f.get("til"), {})
+            n = f"{p.get('fornavn', '')} {p.get('efternavn', '')}".strip()
+            return {"gren": f"en hel gren til {n}", "omtale": f"en omtale af {n}"}.get(f.get("type"), n)
+        navne = ", ".join(sorted({navn(f) for f in nye})[:4])
         besked = f"{len(nye)} nye fund – fx {navne}. {alle} venter i alt på godkendelse."
         for t in tjenester:
             try:
@@ -161,6 +179,7 @@ class TraeView(_View):
             return self.json({"uaendret": True, "udforsk": self.app.udf.status})
         d = t.til_app()
         d["udforsk"] = self.app.udf.status
+        d["kildenavne"] = KILDER
         r = web.json_response(d, dumps=lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":")))
         r.enable_compression()
         return r
@@ -236,6 +255,8 @@ class GodkendView(_View):
         resultat = []
         hent: list[tuple[str, str]] = []
         async with self.app.laas:
+            if not d.get("afvis") and any((t.forslag.get(x) or {}).get("type") == "gren" for x in ids):
+                await self.app.hass.async_add_executor_job(t.kopi, "foer-gren")  # så hele grenen kan fortrydes
             for fid in ids:
                 fs = t.forslag.get(fid)
                 if d.get("afvis"):
@@ -264,11 +285,12 @@ class NytForslagView(_View):
     async def post(self, request: web.Request) -> web.Response:
         d = await _json(request)
         t = self.app.trae
-        if d.get("til") not in t.personer or d.get("type") not in ("match", "slaegtning") or not isinstance(d.get("kilde"), dict):
+        if d.get("til") not in t.personer or d.get("type") not in ("match", "slaegtning", "omtale") or not isinstance(d.get("kilde"), dict):
             return self.json_message("Forkerte oplysninger", 400)
         async with self.app.laas:
             ny = t.tilfoej_forslag({"type": d["type"], "til": d["til"], "rolle": d.get("rolle", ""), "person": d.get("person") or {},
-                                    "kilde": d["kilde"], "score": int(d.get("score") or 0), "grunde": ["valgt i en søgning af " + _bruger(request)]})
+                                    "kilde": d["kilde"], "score": int(d.get("score") or 0), "uddrag": str(d.get("uddrag") or "")[:1000],
+                                    "grunde": ["valgt i en søgning af " + _bruger(request)]})
             await self.app.gem()
         return self.json({"ok": True, "ny": ny, "ver": t.ver})
 
@@ -289,21 +311,42 @@ class UdforskView(_View):
 
 
 class SoegView(_View):
+    """Søg i alle kilder på én gang. Tager enten fri tekst (»Jens Hansen f. 1850 i Vildbjerg«) eller udfyldte felter."""
+
     url = "/api/stamtrae/soeg"
     name = "api:stamtrae:soeg"
 
     async def post(self, request: web.Request) -> web.Response:
         d = await _json(request)
-        besk = {"fornavn": str(d.get("fornavn", "")).strip(), "efternavn": str(d.get("efternavn", "")).strip(), "koen": d.get("koen", ""),
-                "foedt": {"dato": str(d.get("foedt", "")), "sted": str(d.get("sted", ""))}, "doed": {"dato": str(d.get("doed", ""))},
-                "far": str(d.get("far", "")), "mor": str(d.get("mor", ""))}
-        if not besk["fornavn"] and not besk["efternavn"]:
+        t = self.app.trae
+        f = {k: str(d.get(k, "") or "").strip()[:150] for k in ("fornavn", "efternavn", "foedt", "doed", "sted", "far", "mor")}
+        if d.get("tekst"):
+            f.update({k: v for k, v in tolk_soegning(str(d["tekst"])[:300]).items() if v})
+        if not f["fornavn"] and not f["efternavn"]:
             return self.json_message("Skriv et navn", 400)
-        try:
-            res = await manuel_soeg(async_get_clientsession(self.app.hass), d.get("kilde", "wikitree"), besk)
-        except Exception as e:  # noqa: BLE001
-            return self.json({"fejl": f"Kunne ikke søge: {e}", "resultater": []})
-        return self.json({"resultater": res})
+        besk = {"fornavn": f["fornavn"], "efternavn": f["efternavn"], "koen": d.get("koen") if d.get("koen") in ("M", "K") else "",
+                "foedt": {"dato": norm_dato(f["foedt"]), "sted": f["sted"]}, "doed": {"dato": norm_dato(f["doed"]), "sted": ""}, "far": f["far"], "mor": f["mor"],
+                "andre": [], "skoen": None, "erhverv": "", "steder": [f["sted"]] if f["sted"] else []}
+        pid = d.get("pid")
+        if pid in t.personer:  # brug alt hvad træet ved om personen
+            mere = t.beskriv(pid)
+            besk = {**mere, **{k: v for k, v in besk.items() if v and k not in ("foedt", "doed", "steder")},
+                    "foedt": besk["foedt"] if besk["foedt"]["dato"] else mere["foedt"], "doed": besk["doed"] if besk["doed"]["dato"] else mere["doed"]}
+        if d.get("kun_tolk"):
+            return self.json({"tolket": f})
+        til = [k for k in KILDER if (t.indst.get("kilder") or {}).get(k, True)]
+        res = await soeg_alt(async_get_clientsession(self.app.hass), besk, til)
+        for x in res["resultater"]:
+            x["i_traeet"] = next((p for k in [x["kilde"], *x.get("ogsaa", [])] if (p := t.find_ekstern(k["navn"].lower(), k["id"]))), None)
+        return self.json({**res, "tolket": f})
+
+
+class KildetjekView(_View):
+    url = "/api/stamtrae/kildetjek"
+    name = "api:stamtrae:kildetjek"
+
+    async def post(self, request: web.Request) -> web.Response:
+        return self.json(await self.app.tjek())
 
 
 class IndstillingerView(_View):
@@ -313,7 +356,7 @@ class IndstillingerView(_View):
     async def get(self, request: web.Request) -> web.Response:
         t = self.app.trae
         u = request["hass_user"]
-        return self.json({"indst": t.indst, "tjenester": self.app.notify_tjenester(), "version": VERSION,
+        return self.json({"indst": t.indst, "tjenester": self.app.notify_tjenester(), "version": VERSION, "kildenavne": KILDER, "kildetjek": self.app.kildetjek,
                           "kopier": await self.app.hass.async_add_executor_job(t.kopier),
                           "mig": {"navn": u.name, "admin": bool(u.is_admin)}})
 
@@ -329,7 +372,7 @@ class IndstillingerView(_View):
             if isinstance(d.get("notify"), list):
                 t.indst["notify"] = [str(x) for x in d["notify"]][:20]
             if isinstance(d.get("kilder"), dict):
-                t.indst["kilder"] = {k: bool(v) for k, v in d["kilder"].items() if k in ("wikitree", "wikidata")}
+                t.indst["kilder"] = {k: bool(v) for k, v in d["kilder"].items() if k in KILDER}
             if "min_score" in d:
                 t.indst["min_score"] = max(30, min(95, int(d["min_score"] or 60)))
             await self.app.hass.async_add_executor_job(t.gem_indst)
@@ -439,10 +482,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if app is None:
         app = App(hass)
         await hass.async_add_executor_job(app.trae.load)
+        if app.trae.indst.get("motor") != MOTOR:  # søgningen er blevet bedre: prøv alle personer igen
+            app.trae.tjek = {}
+            app.trae.indst["motor"] = MOTOR
+            await hass.async_add_executor_job(app.trae.gem_indst)
         data["app"] = app
         await hass.http.async_register_static_paths([StaticPathConfig(APP_URL, str(WWW), False)])
         for view in (TraeView(app), PersonView(app), SletView(app), RelationView(app), GodkendView(app), NytForslagView(app),
-                     UdforskView(app), SoegView(app), IndstillingerView(app), ImportView(app), EksportView(app), GendanView(app),
+                     UdforskView(app), SoegView(app), KildetjekView(app), IndstillingerView(app), ImportView(app), EksportView(app), GendanView(app),
                      FotoView(app), AppRedirectView()):
             hass.http.register_view(view)
 
@@ -450,14 +497,24 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, component_name="iframe", sidebar_title="Stamtræ", sidebar_icon="mdi:family-tree",
         frontend_url_path=PANEL_URL_PATH, config={"url": f"{APP_URL}/index.html"}, require_admin=False, update=True)
 
-    async def _auto(_=None) -> None:
+    async def _runde(tjek: bool) -> None:
+        if tjek:
+            await app.tjek()
         if app.trae.indst.get("auto", True):
-            hass.async_create_background_task(app.udforsk(), "stamtrae_udforsk")
+            await app.udforsk()
+
+    @callback
+    def _auto(_=None) -> None:
+        hass.async_create_background_task(_runde(not app.kildetjek), "stamtrae_udforsk")
+
+    @callback
+    def _start(_=None) -> None:
+        entry.async_on_unload(async_call_later(hass, 60, _auto))
 
     if hass.state is CoreState.running:
-        async_call_later(hass, 60, _auto)
+        _start()
     else:
-        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, lambda _e: async_call_later(hass, 60, _auto)))
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _start)
     entry.async_on_unload(async_track_time_interval(hass, _auto, timedelta(hours=UDFORSK_HVER_TIME)))
     return True
 

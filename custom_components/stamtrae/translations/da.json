@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Stamtræ",
-        "description": "Slægtsforskning med et rigtigt træ. Programmet søger selv på WikiTree og Wikidata og lægger fundene til godkendelse. Appen findes i sidemenuen under Stamtræ."
+        "description": "Slægtsforskning med et rigtigt træ. Programmet søger selv på slægtssider, i gamle aviser og leksika og lægger fundene til godkendelse. Appen findes i sidemenuen under Stamtræ."
       }
     },
     "abort": {

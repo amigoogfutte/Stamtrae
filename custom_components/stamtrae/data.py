@@ -13,7 +13,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from .hjaelp import aar, norm_dato
+from .hjaelp import aar, norm_dato, score_match
 
 PERSON_FELTER = ("fornavn", "efternavn", "koen", "foedt", "doed", "doebt", "begravet", "erhverv", "noter", "lever", "kilder", "eksterne", "foto")
 HAENDELSE = ("foedt", "doed", "doebt", "begravet")
@@ -81,6 +81,7 @@ class Trae:
         self.indst: dict = {}
         self.log: list[dict] = []
         self.ver = 0
+        self._indst_nyt = False
 
     # ---------------------------------------------------------------- gem / hent
     def load(self) -> None:
@@ -108,6 +109,9 @@ class Trae:
     def gem(self) -> None:
         self.ver += 1
         skriv_json(self.mappe / "stamtrae.json", self.data())
+        if self._indst_nyt:
+            self._indst_nyt = False
+            self.gem_indst()
 
     def gem_indst(self) -> None:
         skriv_json(self.mappe / "indstillinger.json", self.indst)
@@ -201,8 +205,33 @@ class Trae:
         a = aar((p.get("foedt") or {}).get("dato")) or aar((p.get("doebt") or {}).get("dato"))
         if a is not None:
             return a > date.today().year - 100
-        # ukendt fødselsår: oldeforældre og længere tilbage regnes for døde
+        # ukendt fødselsår: brug familiens årstal, hvis de med sikkerhed viser, at det er længe siden
+        s = self.skoennet_aar(pid)
+        if s is not None and s < date.today().year - 125:
+            return False
+        # ellers regnes oldeforældre og længere tilbage for døde
         return self.generation(pid) < 3
+
+    def skoennet_aar(self, pid: str, dybde: int = 4) -> int | None:
+        """Skønnet fødselsår ud fra den nærmeste familie (ca. 30 år mellem generationerne)."""
+        sete, lag = {pid}, [(pid, 0)]
+        for _ in range(dybde):
+            nyt, fund = [], []
+            for x, afst in lag:
+                for andre, trin in ((self.foraeldre(x), -30), (self.boern(x), 30), (self.partnere(x), 0)):
+                    for y in andre:
+                        if y in sete or y not in self.personer:
+                            continue
+                        sete.add(y)
+                        nyt.append((y, afst + trin))
+                        q = self.personer[y]
+                        a = aar((q.get("foedt") or {}).get("dato")) or aar((q.get("doebt") or {}).get("dato"))
+                        if a is not None:
+                            fund.append(a - (afst + trin))
+            if fund:
+                return round(sum(fund) / len(fund))
+            lag = nyt
+        return None
 
     def generation(self, pid: str) -> int:
         """Hvor mange generationer over roden personen er (0 hvis ikke en ane til roden)."""
@@ -227,8 +256,13 @@ class Trae:
         p = self.personer.get(pid, {})
         far, mor = self.far_mor(pid)
         navn = lambda x: (self.personer.get(x, {}).get("fornavn", "") + " " + self.personer.get(x, {}).get("efternavn", "")).strip() if x else ""
+        gift = [self.personer.get(x, {}).get("efternavn", "") for x in self.partnere(pid)] if p.get("koen") == "K" else []
+        foedt = p.get("foedt") or p.get("doebt") or {}
         return {"fornavn": p.get("fornavn", ""), "efternavn": p.get("efternavn", ""), "koen": p.get("koen", ""),
-                "foedt": p.get("foedt") or p.get("doebt") or {}, "doed": p.get("doed") or p.get("begravet") or {}, "far": navn(far), "mor": navn(mor)}
+                "foedt": foedt, "doed": p.get("doed") or p.get("begravet") or {}, "far": navn(far), "mor": navn(mor),
+                "andre": [x for x in dict.fromkeys(gift) if x and x != p.get("efternavn")],
+                "skoen": None if aar(foedt.get("dato")) else self.skoennet_aar(pid), "erhverv": p.get("erhverv", ""),
+                "steder": [x for x in dict.fromkeys((p.get(k) or {}).get("sted", "") for k in HAENDELSE) if x]}
 
     def find_ekstern(self, kilde: str, eid: str) -> str | None:
         for pid, p in self.personer.items():
@@ -245,7 +279,7 @@ class Trae:
         self.personer[pid] = p
         if not self.indst.get("rod"):
             self.indst["rod"] = pid
-            self.gem_indst()
+            self._indst_nyt = True
         return pid
 
     def ret_person(self, pid: str, d: dict) -> bool:
@@ -272,7 +306,7 @@ class Trae:
         self.tjek.pop(pid, None)
         if self.indst.get("rod") == pid:
             self.indst["rod"] = next(iter(self.personer), "")
-            self.gem_indst()
+            self._indst_nyt = True
         return True
 
     def tilknyt(self, pid: str, rolle: str, ny: str, anden_foraelder: str | None = None) -> None:
@@ -405,24 +439,23 @@ class Trae:
         fs = self.forslag.get(fid)
         if not fs or fs["status"] != "afventer" or fs["til"] not in self.personer:
             return None
+        if fs["type"] == "gren":
+            return self._godkend_gren(fs, af)
         data = dict(fs["person"])
         if rettet:
             data.update(rettet)
         kilde = fs["kilde"]
         k_link = {"navn": kilde["navn"] + (" – " + kilde["titel"] if kilde.get("titel") else ""), "url": kilde.get("url", "")}
-        if fs["type"] == "match":
+        if fs["type"] == "omtale":
             pid = fs["til"]
             p = self.personer[pid]
-            for k, v in rens_person(data).items():
-                if k == "eksterne":
-                    p.setdefault("eksterne", {}).update(v)
-                elif k == "kilder":
-                    continue
-                elif not p.get(k) and v not in (None, "", {}, []):
-                    p[k] = v  # udfyld kun tomme felter
             if k_link["url"] and k_link not in p.setdefault("kilder", []):
                 p["kilder"].append(k_link)
-            self.tjek.setdefault(pid, {}).pop(kilde["navn"].lower() + "_rel", None)
+            self.log_tilfoej(af, f"Tilføjede en omtale fra {kilde['navn']} til {p.get('fornavn','')} {p.get('efternavn','')}")
+        elif fs["type"] == "match":
+            pid = fs["til"]
+            p = self.personer[pid]
+            self._flet(pid, data, k_link)
             self.log_tilfoej(af, f"Godkendte at {p.get('fornavn','')} {p.get('efternavn','')} er samme person som på {kilde['navn']}")
         else:
             eid = (data.get("eksterne") or {}).get(kilde["navn"].lower())
@@ -442,6 +475,7 @@ class Trae:
         fs["af"] = af
         fs["godkendt_tid"] = int(time.time())
         fs["pid"] = pid
+        self.ryd_overfloedige()
         # andre forslag om samme ting giver nu ikke mening
         for g in list(self.forslag.values()):
             if g is fs or g["status"] != "afventer":
@@ -456,11 +490,96 @@ class Trae:
             del self.forslag[g["id"]]
         return pid
 
+    def _flet(self, pid: str, data: dict, k_link: dict) -> None:
+        """Læg oplysninger fra en kilde ind på en person. Kun tomme felter udfyldes."""
+        p = self.personer[pid]
+        for k, v in rens_person(data).items():
+            if k == "eksterne":
+                for a, b in v.items():
+                    p.setdefault("eksterne", {})[a] = b
+                    self.tjek.setdefault(pid, {}).pop(a + "_rel", None)
+            elif k == "kilder":
+                continue
+            elif not p.get(k) and v not in (None, "", {}, []):
+                p[k] = v
+        if k_link.get("url") and k_link not in p.setdefault("kilder", []):
+            p["kilder"].append(k_link)
+
+    def _godkend_gren(self, fs: dict, af: str) -> str:
+        """Læg en hel gren (alle aner fundet ét sted) ind på én gang.
+
+        Findes forælderen allerede i træet og ligner, kobles de sammen. Står der en anden, stopper grenen dér, så intet overskrives.
+        """
+        kn = fs["kilde"]["navn"].lower()
+        nye = koblet = stoppet = 0
+        mulige = {x["id"]: x for x in fs.get("personer") or []}
+        plads = {fs["kilde"]["id"]: fs["til"]}
+        self.personer[fs["til"]].setdefault("eksterne", {}).setdefault(kn, fs["kilde"]["id"])
+        for barn, rolle, foraelder in fs.get("baand") or []:  # yngste først
+            if barn not in plads or foraelder not in mulige:
+                continue
+            bpid, x = plads[barn], mulige[foraelder]
+            if bpid not in self.personer:
+                continue
+            link = {"navn": fs["kilde"]["navn"], "url": x.get("url", "")}
+            pid = self.find_ekstern(kn, foraelder)
+            har = dict(zip(("far", "mor"), self.far_mor(bpid))).get(rolle)
+            if har and har != pid:
+                if pid is None and score_match(self.beskriv(har), x["person"])[0] >= 50 and not (self.personer[har].get("eksterne") or {}).get(kn):
+                    self._flet(har, x["person"], link)
+                    koblet += 1
+                    plads[foraelder] = har
+                else:
+                    stoppet += 1
+                continue
+            if pid is None:
+                if len(self.foraeldre(bpid)) >= 2:
+                    stoppet += 1
+                    continue
+                pid = self.ny_person({**x["person"], "kilder": [link]}, af)
+                nye += 1
+            self.tilknyt(bpid, rolle, pid)
+            plads[foraelder] = pid
+        t = self.personer[fs["til"]]
+        self.log_tilfoej(af, f"Tilføjede en hel gren til {t.get('fornavn','')} {t.get('efternavn','')} fra {fs['kilde']['navn']}: {nye} nye personer"
+                             + (f", {koblet} koblet sammen" if koblet else "") + (f", {stoppet} sprunget over, fordi der stod en anden" if stoppet else ""))
+        for k in ("personer", "baand"):  # fylder kun op, når den er brugt
+            fs.pop(k, None)
+        fs.update({"status": "godkendt", "af": af, "godkendt_tid": int(time.time()), "pid": fs["til"], "nye": nye, "koblet": koblet, "stoppet": stoppet})
+        self.ryd_overfloedige()
+        return fs["til"]
+
+    def ryd_overfloedige(self) -> None:
+        """Fjern ventende forslag om slægtninge der allerede er kommet ind på den plads."""
+        for g in list(self.forslag.values()):
+            if g["status"] != "afventer" or g["type"] not in ("slaegtning", "match"):
+                continue
+            if g["type"] == "match":
+                if ((self.personer.get(g["til"]) or {}).get("eksterne") or {}).get(g["kilde"]["navn"].lower()) == g["kilde"].get("id"):
+                    del self.forslag[g["id"]]
+                continue
+            pid = self.find_ekstern(g["kilde"]["navn"].lower(), g["kilde"].get("id", ""))
+            if pid and pid in self.foraeldre(g["til"]) + self.partnere(g["til"]) + self.boern(g["til"]):
+                del self.forslag[g["id"]]
+
     # ---------------------------------------------------------------- til appen
     def til_app(self) -> dict:
         return {"personer": self.personer, "familier": self.familier,
-                "forslag": [f for f in self.forslag.values()],
+                "forslag": [self._til_visning(f) for f in self.forslag.values()],
                 "rod": self.indst.get("rod", ""), "ver": self.ver, "log": self.log[-100:]}
+
+
+    @staticmethod
+    def _til_visning(f: dict) -> dict:
+        """En gren sendes til appen som en kort liste af navne i stedet for alle oplysninger."""
+        if f.get("type") != "gren" or "personer" not in f:
+            return f
+        d = {k: v for k, v in f.items() if k not in ("personer", "baand")}
+        d["antal"] = len(f["personer"])
+        d["liste"] = [{"navn": f"{x['person'].get('fornavn','')} {x['person'].get('efternavn','')}".strip(), "gen": x.get("gen", 0), "url": x.get("url", ""),
+                       "foedt": aar((x["person"].get("foedt") or {}).get("dato")), "doed": aar((x["person"].get("doed") or {}).get("dato"))}
+                      for x in f["personer"]]
+        return d
 
 
 ROLLE_TEKST = {"far": "far", "mor": "mor", "foraelder": "forælder", "partner": "partner", "barn": "barn"}

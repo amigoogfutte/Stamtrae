@@ -112,6 +112,9 @@
   .maerke{ display:inline-block; font-size:11.5px; font-weight:700; border-radius:7px; padding:2px 7px; background:#efe6d2; color:#6c5a37; }
   .maerke.wikitree{ background:#e2f1e1; color:#2e6a35; }
   .maerke.wikidata{ background:#e1ebf7; color:#2a5591; }
+  .maerke.gamleaviser{ background:#ece6da; color:#574a33; }
+  .maerke.wikipedia{ background:#e9e9ee; color:#44445a; }
+  .maerke.lex{ background:#f6e3df; color:#8b3524; }
   .maerke.score{ background:#fff3d6; color:#8a6114; }
   .maerke.hoej{ background:#dff3e6; color:#1f6b3d; }
 
@@ -127,6 +130,22 @@
   .grunde span{ font-size:12px; background:#f1ebdc; border-radius:7px; padding:2px 8px; color:#5d5444; }
   .scorebar{ height:6px; border-radius:4px; background:#eee3cc; overflow:hidden; width:90px; display:inline-block; vertical-align:middle; }
   .scorebar i{ display:block; height:100%; background:linear-gradient(90deg,var(--guld),var(--groen)); }
+
+  .grunde span.pas{ background:#fdebd2; color:#8a5a14; }
+  .uddrag{ font-family:var(--serif); font-size:14.5px; background:#f7f1e2; border-left:3px solid var(--guld); border-radius:0 10px 10px 0; padding:8px 12px; margin:8px 0; overflow-wrap:anywhere; }
+  .uddrag mark{ background:var(--guld2); border-radius:3px; padding:0 2px; }
+  .grenliste{ margin:6px 0; font-size:14px; max-height:260px; overflow:auto; border:1px solid var(--kant); border-radius:10px; background:#fff; padding:4px 12px; }
+  .grenliste .g{ color:var(--muted); font-size:12px; font-weight:700; margin:8px 0 2px; }
+  .storsoeg{ position:relative; margin:12px 0 4px; }
+  .storsoeg input{ font-size:17px; padding:13px 58px 13px 16px; border-radius:14px; }
+  .storsoeg button{ position:absolute; right:5px; top:5px; bottom:5px; width:48px; border:0; border-radius:11px; background:var(--skov2); color:#fff; font-size:18px; }
+  .kildechips{ display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 2px; }
+  .kildechips span{ font-size:12.5px; font-weight:600; border:1px solid var(--kant); background:#fff; border-radius:20px; padding:3px 10px; }
+  .kildechips span.ok{ border-color:#b5dbc1; background:#eff9f2; color:#1f6b3d; }
+  .kildechips span.nej{ border-color:#eac2b8; background:#fdf1ee; color:#8a2b1b; }
+  .fund{ background:#fff; border:1px solid var(--kant); border-radius:14px; padding:11px 12px; margin:8px 0; }
+  .fund .top{ display:flex; gap:11px; align-items:flex-start; }
+  .fund .raekke{ margin-top:9px; }
 
   /* ---------- personpanel ---------- */
   #panel{ position:fixed; z-index:60; background:var(--papir2); box-shadow:-10px 0 40px rgba(30,20,0,.2); overflow:auto; transition:transform .25s ease; }
@@ -146,8 +165,9 @@
   @media (max-width:480px){ .to{ grid-template-columns:1fr; } }
   .knapper{ display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
   #toast{ position:fixed; left:50%; bottom:calc(24px + var(--bund)); transform:translateX(-50%); background:#2b2a25; color:#fff; padding:10px 16px; border-radius:12px; z-index:100; font-size:14px; max-width:90vw; text-align:center; box-shadow:0 6px 20px rgba(0,0,0,.25); }
-  .faneblade{ display:flex; gap:4px; border-bottom:1px solid var(--kant); margin:10px 0; }
-  .faneblade button{ border:0; background:none; padding:8px 12px; font-weight:600; color:var(--muted); border-bottom:3px solid transparent; }
+  @media (max-width:480px){ nav a{ padding:8px 8px 10px; font-size:13px; } nav{ gap:0; } }
+  .faneblade{ display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; border-bottom:1px solid var(--kant); margin:10px 0; }
+  .faneblade button{ white-space:nowrap; border:0; background:none; padding:8px 12px; font-weight:600; color:var(--muted); border-bottom:3px solid transparent; }
   .faneblade button.aktiv{ color:var(--skov2); border-bottom-color:var(--skov2); }
   .status{ display:flex; gap:12px; align-items:center; }
   .spinner{ width:18px; height:18px; border:3px solid #d8ccb0; border-top-color:var(--skov2); border-radius:50%; animation:spin 1s linear infinite; flex:none; }
@@ -165,7 +185,7 @@
 <header>
   <div class="toprow">
     <div class="logo" id="logo"><svg viewBox="0 0 64 64"><path d="M29 62 L30 40 Q22 38 18 30 Q12 32 8 26 Q4 18 12 14 Q14 4 26 6 Q32 0 40 6 Q52 4 54 14 Q62 18 58 26 Q54 32 46 30 Q42 38 34 40 L35 62Z" fill="#7cc48a"/><path d="M29 62 L30 42 Q26 38 24 32 L27 31 Q29 36 31 38 L32 28 L34 28 L34 38 Q37 35 39 31 L42 32 Q39 38 34 42 L35 62Z" fill="#8a5a36"/></svg><span>Stamtræ</span></div>
-    <div class="soeg"><span class="ik">🔍</span><input id="soeg" type="search" placeholder="Find en person …" autocomplete="off"><div id="soegRes" class="soegRes hidden"></div></div>
+    <div class="soeg"><span class="ik">🔍</span><input id="soeg" type="search" placeholder="Søg …" autocomplete="off"><div id="soegRes" class="soegRes hidden"></div></div>
     <button class="ikonknap" id="indstKnap" title="Indstillinger">⚙️</button>
   </div>
   <nav id="nav">
@@ -191,12 +211,16 @@ const API="/api/stamtrae";
 const NS="http://www.w3.org/2000/svg";
 const ls={ get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} } };
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hr=u=>/^https?:\/\//i.test(u||"")?esc(u):"#";
 let toastT=null;
 function toast(t,ms){ const e=$("toast"); e.textContent=t; e.classList.remove("hidden"); clearTimeout(toastT); toastT=setTimeout(()=>e.classList.add("hidden"), ms||2600); }
 
 // ================= DATA =================
 let T=ls.get("st_trae",null) || {personer:{},familier:{},forslag:[],rod:"",ver:-1,log:[]};
-let UDF={}; let INDST=null; let rute={navn:"trae"};
+let UDF={}; let INDST=null;
+const KN=()=>T.kildenavne||{wikitree:{navn:"WikiTree"},wikidata:{navn:"Wikidata"},aviser:{navn:"Gamle aviser"},wikipedia:{navn:"Wikipedia"},lex:{navn:"Lex"}};
+const kildeOrd=()=>{ const n=Object.values(KN()).map(k=>k.navn); return n.length>1?(n.slice(0,-1).join(", ")+" og "+n[n.length-1]).replace("Gamle","gamle"):n.join(""); };
+let rute={navn:"trae"};
 const P=()=>T.personer, F=()=>T.familier;
 const MDR=["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
 
@@ -305,6 +329,7 @@ window.addEventListener("hashchange",()=>{ rute=parse(); render(true); });
 function render(nyRute){
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("aktiv",a.dataset.r===rute.navn));
   const m=$("main");
+  if(rute.navn==="udforsk" && !nyRute && $("udfStatus")){ opdaterUdfStatus(); if(panelPid){ if(P()[panelPid]) visPanel(panelPid); else lukPanel(); } taelOp(); return; }
   if(rute.navn==="trae") visTrae(nyRute);
   else { traeAktiv=false; const y=nyRute?0:m.scrollTop;
     if(rute.navn==="personer") m.innerHTML=visPersoner();
@@ -347,7 +372,7 @@ function visTrae(nyRute){
   const tom=$("tomtTrae");
   if(!rod){ tom.classList.remove("hidden"); $("verden").innerHTML="";
     tom.innerHTML=`<div class="boks"><div style="font-size:52px">🌱</div><h2>Plant dit stamtræ</h2>
-      <p class="muted" style="font-size:14.5px">Start med dig selv. Tilføj så dine forældre og bedsteforældre. Programmet søger efter resten på WikiTree og Wikidata og lægger fundene til godkendelse.</p>
+      <p class="muted" style="font-size:14.5px">Start med dig selv. Tilføj så dine forældre og bedsteforældre. Programmet søger efter resten på slægtssider og i arkiver og lægger fundene til godkendelse.</p>
       <div class="raekke" style="justify-content:center;margin-top:14px"><button class="knap prim" id="startMig">➕ Tilføj mig selv</button><button class="knap" id="startImport">📥 Importér GEDCOM</button></div></div>`;
     $("startMig").onclick=()=>redigerPerson(null,{mig:true}); $("startImport").onclick=()=>aabnIndst("import");
     $("vRod").textContent="—"; return; }
@@ -597,7 +622,7 @@ function visPersoner(){
 
 // ======================================================================= GODKEND
 let godkendFilter={kilde:"",pid:""}; let godkendSort="score";
-function kildeMaerke(k){ const n=(k&&k.navn)||""; return `<span class="maerke ${n.toLowerCase()}">${esc(n)}</span>`; }
+function kildeMaerke(k){ const n=(k&&k.navn)||""; return `<span class="maerke ${esc(n.toLowerCase().replace(/[^a-z]/g,""))}">${esc(n)}</span>`; }
 function visGodkend(){
   let fs=afventer();
   const kilder=[...new Set(fs.map(f=>f.kilde.navn))];
@@ -623,7 +648,16 @@ function forslagKort(f){
   const p=f.person||{}; const sc=f.score||0;
   const siden=tidSiden(f.fundet);
   let titel, indhold;
-  if(f.type==="match"){
+  if(f.type==="omtale"){
+    titel=`Er det <b>${esc(navn(til))}</b> ${aarTekst(til)?'('+esc(aarTekst(til))+')':''}, der er nævnt her?`;
+    indhold=`${uddragHtml(f.uddrag,til)}<p class="muted" style="margin:4px 0">Godkender du, gemmes linket som kilde på personen. Der ændres ikke andet.</p>`;
+  } else if(f.type==="gren"){
+    const gen={}; (f.liste||[]).forEach(x=>(gen[x.gen]=gen[x.gen]||[]).push(x));
+    const gn=["","Forældre","Bedsteforældre","Oldeforældre","Tipoldeforældre"];
+    titel=`🌿 <b>${f.antal||0} aner</b> til <b>${esc(navn(til))}</b> på én gang`;
+    indhold=`<div class="grenliste">${Object.keys(gen).sort((a,b)=>a-b).map(g=>`<div class="g">${gn[g]||(g-3)+"× tipoldeforældre"}</div>${gen[g].map(x=>`<div>${x.url?`<a href="${hr(x.url)}" target="_blank" rel="noopener">${esc(x.navn)}</a>`:esc(x.navn)} <span class="muted">${x.foedt||x.doed?esc((x.foedt||"?")+" – "+(x.doed||"?")):""}</span></div>`).join("")}`).join("")}</div>
+      <p class="muted" style="margin:4px 0">Godkender du, kommer de alle ind i træet på deres pladser. Står der allerede en anden på en plads, røres den ikke. Der gemmes en kopi af træet først (⚙️ → Import/eksport → Kopier).</p>`;
+  } else if(f.type==="match"){
     titel=`Er <b>${esc(navn(til))}</b> ${aarTekst(til)?'('+esc(aarTekst(til))+')':''} den samme som denne person på ${esc(f.kilde.navn)}?`;
     indhold=`<table class="sammenlign"><tr><th></th><th>I dit træ</th><th>${esc(f.kilde.navn)}</th></tr>
       ${feltRaekke("Navn",navn(til),navn(p))}${feltRaekke("Født",haendTekst(til.foedt),haendTekst(p.foedt))}${feltRaekke("Død",haendTekst(til.doed),haendTekst(p.doed))}
@@ -641,60 +675,89 @@ function forslagKort(f){
     <div class="raekke" style="justify-content:space-between"><div class="raekke">${kildeMaerke(f.kilde)}<span class="maerke ${sc>=85?'hoej':'score'}">${sc} % sikker</span><span class="scorebar"><i style="width:${sc}%"></i></span></div><span class="muted">${siden}</span></div>
     <h4>${titel}</h4>${f.kilde.titel?`<div class="muted">${esc(f.kilde.titel)}</div>`:''}
     ${indhold}
-    <div class="grunde">${(f.grunde||[]).map(g=>`<span>✓ ${esc(g)}</span>`).join("")}</div>
-    <div class="raekke"><button class="knap prim" data-handling="godkend">✅ Godkend</button><button class="knap" data-handling="ret">✏️ Ret først</button><button class="knap fare" data-handling="afvis">❌ Afvis</button>
-      ${f.kilde.url?`<a class="knap" href="${esc(f.kilde.url)}" target="_blank" rel="noopener">🔗 Se på ${esc(f.kilde.navn)}</a>`:''}<button class="knap lille" data-handling="visPerson" data-pid="${f.til}">👤 ${esc((til.fornavn||"").split(" ")[0])}</button></div></div>`;
+    ${grundeHtml(f.grunde)}
+    <div class="raekke"><button class="knap prim" data-handling="godkend">✅ ${f.type==="gren"?"Tilføj hele grenen":"Godkend"}</button>${f.type==="gren"||f.type==="omtale"?'':'<button class="knap" data-handling="ret">✏️ Ret først</button>'}<button class="knap fare" data-handling="afvis">❌ Afvis</button>
+      ${f.kilde.url?`<a class="knap" href="${hr(f.kilde.url)}" target="_blank" rel="noopener">🔗 Se på ${esc(f.kilde.navn)}</a>`:''}<button class="knap lille" data-handling="visPerson" data-pid="${f.til}">👤 ${esc((til.fornavn||"").split(" ")[0])}</button></div></div>`;
 }
+function grundeHtml(g){ return (g||[]).length?`<div class="grunde">${g.map(x=>x.startsWith("⚠")?`<span class="pas">${esc(x)}</span>`:`<span>✓ ${esc(x)}</span>`).join("")}</div>`:""; }
+function uddragHtml(t,p){ if(!t) return ""; const ord=navn(p).toLowerCase().split(/\s+/).filter(x=>x.length>1);
+  return `<div class="uddrag">${esc(t).replace(/[\p{L}]+/gu,o=>ord.includes(o.toLowerCase())?`<mark>${o}</mark>`:o)}</div>`; }
 function tidSiden(ts){ if(!ts) return ""; const s=Date.now()/1000-ts; if(s<90) return "lige nu"; if(s<3600) return Math.round(s/60)+" min. siden"; if(s<86400) return Math.round(s/3600)+" timer siden"; const d=Math.round(s/86400); return d===1?"i går":d+" dage siden"; }
 async function godkend(ids,afvis,rettet){
   try{ const j=await post("/godkend",{ids,afvis:!!afvis,rettet}); await opdater(true);
-    if(!afvis){ toast(ids.length>1?ids.length+" forslag godkendt 🌱":"Godkendt 🌱 – søger efter flere slægtninge …"); } else toast("Afvist – det bliver ikke foreslået igen"); return j; }
+    if(!afvis){ const f=ids.length===1&&(T.forslag||[]).find(x=>x.id===ids[0]);
+      if(f&&f.type==="gren") toast(`${f.nye||0} nye personer i træet 🌳`+(f.stoppet?` · ${f.stoppet} sprunget over, fordi der stod en anden`:""),4500);
+      else if(f&&f.type==="omtale") toast("Gemt som kilde på personen");
+      else toast(ids.length>1?ids.length+" forslag godkendt 🌱":"Godkendt 🌱 – søger efter flere slægtninge …"); } else toast("Afvist – det bliver ikke foreslået igen"); return j; }
   catch(e){ toast(e.message); } }
 
 // ======================================================================= UDFORSK
-let soegResultat=null, soegKilde="wikitree", soegTil=null;
-function visUdforsk(){
-  const u=UDF||{}; const ialt=Object.keys(P()).length;
-  const kører=u.koerer;
-  let html=`<div class="side"><h2>Udforsk slægtssider</h2>
-    <div class="kort"><div class="status">${kører?'<div class="spinner"></div>':'<div style="font-size:26px">🔭</div>'}<div style="flex:1">
+let soegResultat=null, soegTil=null, soegTekst="", soegFelt={}, soeger=false, visFelter=false;
+const FELTER=[["fornavn","Fornavn","fx Maren Kirstine"],["efternavn","Efternavn","fx Pedersdatter"],["foedt","Født","år eller dato"],["doed","Død","år eller dato"],["sted","Sted","sogn eller by"],["far","Fars navn",""],["mor","Mors navn",""]];
+function udfStatusHtml(){
+  const u=UDF||{}; const ialt=Object.keys(P()).length, kører=u.koerer;
+  const ks=Object.entries(u.kilder||{}).filter(([k,x])=>x.fejl||x.opslag);
+  return `<div class="status">${kører?'<div class="spinner"></div>':'<div style="font-size:26px">🔭</div>'}<div style="flex:1">
       ${kører?`<b>Søger nu …</b> ${u.nu?'<span class="muted">('+esc(u.nu)+')</span>':''}<div class="muted">${u.opslag||0} opslag · ${u.nye||0} nye fund indtil videre</div>`
       :`<b>${u.sidst?'Sidst søgt '+tidSiden(u.sidst):'Har ikke søgt endnu'}</b><div class="muted">${u.sidst?(u.nye||0)+' nye fund ved sidste søgning · ':''}${INDST&&INDST.indst&&INDST.indst.auto===false?'Automatisk søgning er slået fra':'Søger automatisk hver 6. time'}</div>`}
       ${u.fejl?`<div style="color:var(--rod);font-size:13px">${esc(u.fejl)}</div>`:''}</div>
       <button class="knap prim" data-handling="udforskNu" ${kører||!ialt?'disabled':''}>🔎 Søg nu</button></div>
-    <p class="muted" style="margin:10px 0 0">Programmet går dit træ igennem fra dig og opad. For hver afdød person leder det efter samme person på WikiTree og Wikidata. Fund lægges under ✅ Godkend, og du får besked på telefonen, hvis du har slået det til under ⚙️. Levende personer søges der ikke efter.</p></div>
-    <h3>Søg selv</h3>
-    <div class="kort"><div class="segment" id="sKilde"><button data-v="wikitree" class="${soegKilde==='wikitree'?'aktiv':''}">WikiTree</button><button data-v="wikidata" class="${soegKilde==='wikidata'?'aktiv':''}">Wikidata</button></div>
-      <div class="to"><div><label class="felt">Fornavn</label><input id="sFor"></div><div><label class="felt">Efternavn</label><input id="sEfter"></div>
-      <div><label class="felt">Født (år)</label><input id="sFoedt" inputmode="numeric" placeholder="fx 1850"></div><div><label class="felt">Sted</label><input id="sSted" placeholder="fx Vildbjerg"></div></div>
-      <div class="knapper"><button class="knap" data-handling="fraPerson">👤 Udfyld fra person</button><button class="knap prim" data-handling="soeg">🔍 Søg</button></div>
-      <div id="sRes">${soegResultatHtml()}</div></div>
-    <h3>Andre gratis kilder</h3>
-    <p class="muted">Disse sider har ikke åben adgang for programmer. Åbn en person og tryk »🌐 Søg videre«, så åbnes søgningen med navnet udfyldt (hvor siden tillader det).</p>
-    <div class="linkgitter">${kildeLinks(null)}</div></div>`;
-  return html;
+    ${ks.length?`<div class="kildechips">${ks.map(([k,x])=>`<span class="${x.fejl?'nej':x.opslag?'ok':''}">${esc((KN()[k]||{}).navn||k)}${x.fejl?' svarer ikke':' · '+x.opslag+' opslag'}</span>`).join("")}</div>`:''}`;
+}
+function opdaterUdfStatus(){ const e=$("udfStatus"); if(e){ e.innerHTML=udfStatusHtml(); bindHandlinger(e); } }
+function visUdforsk(){
+  return `<div class="side"><h2>Søg overalt</h2>
+    <p class="muted" style="margin:4px 0 0">Skriv det, du ved. Så spørger programmet ${esc(kildeOrd())} på én gang.</p>
+    <div class="storsoeg"><input id="sTekst" type="search" enterkeyhint="search" autocomplete="off" placeholder="Jens Hansen f. 1850 i Vildbjerg" value="${esc(soegTekst)}"><button data-handling="soeg" title="Søg">🔍</button></div>
+    <div class="raekke" style="margin-top:8px"><button class="knap lille" data-handling="fraPerson">👤 Søg efter en fra træet</button><button class="knap lille" data-handling="felter">${visFelter?'▴ Færre felter':'▾ Flere felter'}</button></div>
+    <div id="sFelter" class="kort ${visFelter?'':'hidden'}"><div class="to">${FELTER.map(([k,t,h])=>`<div><label class="felt">${t}</label><input data-sf="${k}" value="${esc(soegFelt[k]||"")}" placeholder="${h}"></div>`).join("")}</div>
+      <div class="knapper"><button class="knap" data-handling="ryd">Ryd</button><button class="knap prim" data-handling="soeg">🔍 Søg overalt</button></div></div>
+    <div id="sRes">${soegResultatHtml()}</div>
+    <h3>Programmet søger også selv</h3>
+    <div class="kort"><div id="udfStatus">${udfStatusHtml()}</div>
+    <p class="muted" style="margin:10px 0 0">Det går dit træ igennem fra dig og opad og søger efter hver afdød person, også med gamle stavemåder og -datter-navne. Fund lægges under ✅ Godkend. Levende personer søges der ikke efter.</p></div>
+    ${soegResultat&&!soegResultat.fejl?'':`<h3>Arkiver du selv kan søge i</h3><p class="muted">Disse sider kan programmet ikke selv slå op i. Søg efter en person ovenfor, eller åbn en i træet, så er navnet udfyldt i linkene, hvor siden tillader det.</p><div class="linkgitter">${kildeLinks(null)}</div>`}</div>`;
 }
 function soegResultatHtml(){
-  if(!soegResultat) return "";
-  if(soegResultat.fejl) return `<p style="color:var(--rod)">${esc(soegResultat.fejl)}</p>`;
-  if(!soegResultat.resultater.length) return `<p class="muted">Ingen fund.</p>`;
-  return soegResultat.resultater.map((r,i)=>{ const p=r.person; return `<div class="personlinje" style="cursor:default"><div class="avatar ${kTil(p.koen)}">${esc(initialer(p))}</div>
-    <div style="flex:1;min-width:0"><div class="navn">${esc(navn(p))} ${r.score?`<span class="maerke ${r.score>=85?'hoej':'score'}">${r.score} %</span>`:''}</div>
-    <div class="muted">${esc([haendTekst(p.foedt)&&"f. "+haendTekst(p.foedt),haendTekst(p.doed)&&"d. "+haendTekst(p.doed),r.kilde.titel].filter(Boolean).join(" · "))}</div></div>
-    <a class="knap lille" href="${esc(r.kilde.url)}" target="_blank" rel="noopener">🔗</a><button class="knap lille prim" data-handling="tilfoejFund" data-i="${i}">➕ Tilføj</button></div>`; }).join("");
+  if(soeger) return '<div class="status" style="padding:18px 4px"><div class="spinner"></div><div><b>Søger overalt …</b><div class="muted">Det tager op til et halvt minut.</div></div></div>';
+  const R=soegResultat; if(!R) return "";
+  if(R.fejl) return `<p style="color:var(--rod)">${esc(R.fejl)}</p>`;
+  const t=R.tolket||{}; const q=(t.fornavn+" "+t.efternavn).trim().toLowerCase();
+  const mine=Object.keys(P()).filter(id=>q&&q.split(/\s+/).every(o=>navnId(id).toLowerCase().includes(o))).slice(0,6);
+  const ks=Object.values(R.kilder||{});
+  const sp={fornavn:t.fornavn,efternavn:t.efternavn,foedt:{dato:t.foedt,sted:t.sted}};
+  const vis=R.alle?R.resultater:R.resultater.slice(0,8);
+  let h=`<div class="kildechips">${ks.map(k=>`<span class="${k.ok?(k.antal?'ok':''):'nej'}">${esc(k.navn)} · ${k.ok?(k.antal||'intet'):esc(k.fejl)}</span>`).join("")}</div>`;
+  if(mine.length) h+=`<h3>I dit træ</h3>${mine.map(id=>`<div class="personlinje" data-pid="${id}">${avatarHtml(id)}<div><div class="navn">${esc(navnId(id))}</div><div class="muted">${esc([aarTekst(P()[id]),(P()[id].foedt||{}).sted].filter(Boolean).join(" · "))}</div></div></div>`).join("")}`;
+  h+=`<h3>Personer <span class="muted">(${R.resultater.length})</span></h3>`;
+  h+=vis.map((r,i)=>{ const p=r.person; const alle=[r.kilde,...(r.ogsaa||[])]; const it=r.i_traeet&&P()[r.i_traeet];
+    return `<div class="fund"><div class="top"><div class="avatar ${kTil(p.koen)}">${esc(initialer(p))}</div><div style="flex:1;min-width:0">
+      <div class="navn">${esc(navn(p))} ${r.score?`<span class="maerke ${r.score>=85?'hoej':'score'}">${r.score} %</span>`:''}</div>
+      ${p.foedt?`<div class="muted">Født ${esc(haendTekst(p.foedt))}</div>`:''}${p.doed?`<div class="muted">Død ${esc(haendTekst(p.doed))}</div>`:''}${r.kilde.titel?`<div class="muted">${esc(r.kilde.titel)}</div>`:''}</div></div>
+      ${grundeHtml(r.grunde)}
+      <div class="raekke">${it?`<button class="knap lille" data-handling="visPerson" data-pid="${r.i_traeet}">✓ Er i dit træ</button>`:`<button class="knap lille prim" data-handling="tilfoejFund" data-i="${i}">➕ Tilføj</button>`}${alle.map(k=>`<a class="knap lille" href="${hr(k.url)}" target="_blank" rel="noopener">🔗 ${esc(k.navn)}</a>`).join("")}</div></div>`; }).join("")||'<p class="muted">Ingen personer fundet. Prøv med færre oplysninger, fx kun fornavn, efternavn og cirka fødselsår.</p>';
+  if(vis.length<R.resultater.length) h+=`<button class="knap" data-handling="visAlleFund" style="width:100%;justify-content:center">Vis alle ${R.resultater.length}</button>`;
+  if((R.omtaler||[]).length) h+=`<h3>Nævnt i aviser og leksika <span class="muted">(${R.omtaler.length})</span></h3>`+R.omtaler.map((o,i)=>`<div class="fund"><div>${kildeMaerke(o.kilde)} <b>${esc(o.kilde.titel||"")}</b></div>${uddragHtml(o.uddrag,sp)}
+      <div class="raekke"><button class="knap lille prim" data-handling="tilfoejOmtale" data-i="${i}">📌 Gem på en person</button><a class="knap lille" href="${hr(o.kilde.url)}" target="_blank" rel="noopener">🔗 Åbn</a></div></div>`).join("");
+  h+=`<h3>Søg videre i arkiverne</h3><p class="muted">Det er her, kirkebøgerne og folketællingerne ligger. Programmet kan ikke selv slå op i dem, så tryk dig ind. Navnet er udfyldt eller kopieret.</p><div class="linkgitter">${kildeLinks(sp)}</div>`;
+  return h;
 }
 function kildeLinks(p){
   const fn=p?(p.fornavn||"").split(" ")[0]:"", en=p?(p.efternavn||""):"", a=p?(aar(p.foedt)||aar(p.doebt)):null, sted=p?((p.foedt||{}).sted||""):"";
   const enc=encodeURIComponent;
   const L=[
+    ["Link-Lives","Folketællinger, kirkebøger og 5 mio. livsforløb 1787–1923","https://link-lives.dk/soeg/",1],
     ["FamilySearch","Kæmpe gratis database, mange danske kilder",p?`https://www.familysearch.org/search/record/results?q.givenName=${enc(fn)}&q.surname=${enc(en)}${a?`&q.birthLikeDate.from=${a-2}&q.birthLikeDate.to=${a+2}`:''}${sted?`&q.birthLikePlace=${enc(sted)}`:''}`:"https://www.familysearch.org/search/"],
     ["Danish Family Search","Folketællinger og kirkebøger",p?"https://www.danishfamilysearch.dk/search/":"https://www.danishfamilysearch.dk/",1],
-    ["Link-Lives","Rigsarkivets livsforløb 1787–1920'erne","https://link-lives.dk/soeg",1],
     ["Arkivalieronline","Kirkebøger og folketællinger som billeder","https://arkivalieronline.rigsarkivet.dk/da/geo/geo-collection/5"],
     ["WikiTree","Gratis fællestræ",p?`https://www.wikitree.com/index.php?title=Special:SearchPerson&wpFirst=${enc(fn)}&wpLast=${enc(en)}`:"https://www.wikitree.com/"],
     ["Geni","Fællestræ (gratis konto)",p?`https://www.geni.com/search?names=${enc((fn+" "+en).trim())}`:"https://www.geni.com/"],
     ["MyHeritage","Delvist betaling",p?`https://www.myheritage.dk/research?formId=master&formMode=1&action=query&qname=Name+fn.${enc(fn)}+ln.${enc(en)}${a?`&qevents-event1=Event+et.birth+ey.${a}`:''}`:"https://www.myheritage.dk/"],
-    ["Københavns Stadsarkiv","Politiets registerblade, begravelser","https://kbharkiv.dk/",1],
+    ["Københavns Stadsarkiv","Politiets registerblade og begravelser","https://kbharkiv.dk/brug-samlingerne/soeg-i-indtastede-kilder/",1],
+    ["Mediestream","Aviser, også nyere end 140 år","https://www2.statsbiblioteket.dk/mediestream/avis",1],
+    ["Arkiv.dk","Billeder fra lokalarkiverne","https://arkiv.dk/",1],
+    ["Udvandrerarkivet","Rejste de til Amerika?","https://www.udvandrerarkivet.dk/soegeside/",1],
+    ["Find a Grave","Gravsteder i hele verden",p?`https://www.findagrave.com/memorial/search?firstname=${enc(fn)}&lastname=${enc(en)}${a?`&birthyear=${a}&birthyearfilter=5`:''}`:"https://www.findagrave.com/"],
     ["Google",'Alt andet',p?`https://www.google.com/search?q=${enc('"'+(fn+" "+en).trim()+'"'+(a?" "+a:"")+(sted?" "+sted:""))}`:"https://www.google.com/"],
   ];
   return L.map(([n,b,u,kop])=>`<a href="${esc(u)}" target="_blank" rel="noopener" ${kop&&p?`data-kopier="${esc((fn+" "+en).trim())}"`:''}>${esc(n)}<small>${esc(b)}</small></a>`).join("");
@@ -712,6 +775,14 @@ function bindSide(){
   const m=$("main");
   m.querySelectorAll(".personlinje[data-pid]").forEach(e=>e.onclick=()=>aabnPanel(e.dataset.pid));
   const pf=$("pFilter"); if(pf) pf.oninput=e=>{ personFilter=e.target.value; const pos=e.target.selectionStart; m.innerHTML=visPersoner(); bindSide(); const n=$("pFilter"); n.focus(); n.setSelectionRange(pos,pos); };
+  bindHandlinger(m);
+  m.querySelectorAll("#gKilde button").forEach(b=>b.onclick=()=>{ godkendFilter.kilde=b.dataset.v; render(false); });
+  m.querySelectorAll("#gSort button").forEach(b=>b.onclick=()=>{ godkendSort=b.dataset.v; render(false); });
+  const st=$("sTekst"); if(st){ st.oninput=()=>{ soegTekst=st.value; soegTil=null; soegFelt={}; m.querySelectorAll("[data-sf]").forEach(i=>i.value=""); }; st.onkeydown=e=>{ if(e.key==="Enter"){ st.blur(); soeg(); } }; }
+  m.querySelectorAll("[data-sf]").forEach(i=>{ i.oninput=()=>{ soegFelt[i.dataset.sf]=i.value; soegTekst=""; if(st) st.value=""; }; i.onkeydown=e=>{ if(e.key==="Enter"){ i.blur(); soeg(); } }; });
+  bindKopier(m);
+}
+function bindHandlinger(m){
   m.querySelectorAll("[data-handling]").forEach(b=>b.onclick=async e=>{
     const h=b.dataset.handling, kort=b.closest("[data-fid]"), fid=kort&&kort.dataset.fid;
     if(h==="ny") redigerPerson(null,{});
@@ -724,24 +795,37 @@ function bindSide(){
       if(confirm("Godkend "+ids.length+" forslag, der alle er mindst 90 % sikre?")) godkend(ids); }
     else if(h==="udforskNu"){ try{ await post("/udforsk",{}); toast("Søgningen er startet"); setTimeout(()=>opdater(),1200); }catch(e){ toast(e.message); } }
     else if(h==="soeg") soeg();
-    else if(h==="fraPerson") vaelgPerson("Udfyld søgningen fra",pid=>{ const p=P()[pid]; soegTil=pid; $("sFor").value=p.fornavn||""; $("sEfter").value=p.efternavn||""; $("sFoedt").value=aar(p.foedt)||""; $("sSted").value=(p.foedt||{}).sted||""; });
+    else if(h==="felter"){ visFelter=!visFelter; $("sFelter").classList.toggle("hidden",!visFelter); b.textContent=visFelter?"▴ Færre felter":"▾ Flere felter"; }
+    else if(h==="ryd"){ soegFelt={}; soegTekst=""; soegTil=null; soegResultat=null; render(true); }
+    else if(h==="fraPerson") vaelgPerson("Hvem skal der søges efter?",soegPerson);
+    else if(h==="visAlleFund"){ soegResultat.alle=true; tegnFund(); }
     else if(h==="tilfoejFund") tilfoejFund(soegResultat.resultater[+b.dataset.i]);
+    else if(h==="tilfoejOmtale") tilfoejOmtale(soegResultat.omtaler[+b.dataset.i]);
   });
-  m.querySelectorAll("#gKilde button").forEach(b=>b.onclick=()=>{ godkendFilter.kilde=b.dataset.v; render(false); });
-  m.querySelectorAll("#gSort button").forEach(b=>b.onclick=()=>{ godkendSort=b.dataset.v; render(false); });
-  m.querySelectorAll("#sKilde button").forEach(b=>b.onclick=()=>{ soegKilde=b.dataset.v; m.querySelectorAll("#sKilde button").forEach(x=>x.classList.toggle("aktiv",x===b)); });
-  ["sFor","sEfter","sFoedt","sSted"].forEach(id=>{ const i=$(id); if(i) i.onkeydown=e=>{ if(e.key==="Enter") soeg(); }; });
-  bindKopier(m);
 }
 function bindKopier(rod){ rod.querySelectorAll("[data-kopier]").forEach(a=>a.addEventListener("click",()=>{ try{ navigator.clipboard.writeText(a.dataset.kopier); toast("Navnet er kopieret – sæt det ind i søgefeltet på siden",3500); }catch(e){} })); }
+function tegnFund(){ const e=$("sRes"); if(!e) return; e.innerHTML=soegResultatHtml(); bindHandlinger(e); bindKopier(e); e.querySelectorAll(".personlinje[data-pid]").forEach(x=>x.onclick=()=>aabnPanel(x.dataset.pid)); }
+let soegNr=0;
 async function soeg(){
-  const d={kilde:soegKilde,fornavn:$("sFor").value,efternavn:$("sEfter").value,foedt:$("sFoedt").value,sted:$("sSted").value};
-  if(!d.fornavn&&!d.efternavn){ toast("Skriv et navn"); return; }
-  $("sRes").innerHTML='<div class="status" style="padding:14px"><div class="spinner"></div> Søger …</div>';
-  try{ const r=await api(API+"/soeg",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}); soegResultat=await r.json(); if(!soegResultat.resultater) soegResultat={fejl:soegResultat.message||"Fejl",resultater:[]}; }
-  catch(e){ soegResultat={fejl:"Kunne ikke søge: "+e.message,resultater:[]}; }
-  $("sRes").innerHTML=soegResultatHtml(); bindSide();
+  const felter=Object.fromEntries(Object.entries(soegFelt).filter(([k,v])=>String(v||"").trim()));
+  const d=Object.keys(felter).length?felter:{tekst:soegTekst.trim()};
+  if(!d.tekst&&!d.fornavn&&!d.efternavn){ toast("Skriv et navn"); return; }
+  if(soegTil&&P()[soegTil]) d.pid=soegTil;
+  const nr=++soegNr; soeger=true; soegResultat=null; tegnFund();
+  let res;
+  try{ const r=await api(API+"/soeg",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)}); res=await r.json(); if(!res.resultater) res={fejl:res.message||"Der gik noget galt. Prøv igen."}; }
+  catch(e){ res={fejl:e.login?"Du er ikke logget ind.":"Kunne ikke søge. Er der forbindelse til Home Assistant?"}; }
+  if(nr!==soegNr) return;
+  soeger=false; soegResultat=res;
+  if(rute.navn==="udforsk"){ const m=$("main"); m.innerHTML=visUdforsk(); bindSide(); }
 }
+function soegPerson(pid){ const p=P()[pid]; if(!p) return; const [far,mor]=farMor(pid); soegTil=pid;
+  soegFelt={fornavn:p.fornavn||"",efternavn:p.efternavn||"",foedt:(p.foedt||p.doebt||{}).dato||"",doed:(p.doed||p.begravet||{}).dato||"",sted:(p.foedt||p.doebt||p.doed||{}).sted||"",far:far?navnId(far):"",mor:mor?navnId(mor):""};
+  soegTekst=[navn(p),aar(p.foedt)?"f. "+aar(p.foedt):"",aar(p.doed)?"d. "+aar(p.doed):"",soegFelt.sted?"i "+soegFelt.sted:""].filter(Boolean).join(" ");
+  soegResultat=null; lukPanel(); rute={navn:"udforsk"}; if(location.hash!=="#udforsk") history.pushState(null,"","#udforsk"); render(true); soeg(); }
+function soegOveralt(t){ soegTekst=t; soegFelt={}; soegTil=null; soegResultat=null; rute={navn:"udforsk"}; if(location.hash!=="#udforsk") history.pushState(null,"","#udforsk"); render(true); soeg(); }
+function tilfoejOmtale(o){ vaelgPerson("Hvem handler det om?",async til=>{ try{ await post("/forslag",{til,type:"omtale",person:{},kilde:o.kilde,score:o.score,uddrag:o.uddrag}); await opdater(true);
+    const f=(T.forslag||[]).find(x=>x.status==="afventer"&&x.type==="omtale"&&x.til===til&&x.kilde.id===o.kilde.id); if(f) await godkend([f.id]); else toast("Den er allerede gemt eller afvist før"); }catch(e){ toast(e.message); } },soegTil); }
 function tilfoejFund(r){
   vaelgPerson("Hvor i træet hører "+navn(r.person)+" til?",til=>{
     vaelgListe("Hvem er "+navn(r.person)+" for "+navnId(til)+"?",[["match","Samme person"],["far","Far"],["mor","Mor"],["partner","Ægtefælle / partner"],["barn","Barn"]],async v=>{
@@ -773,7 +857,7 @@ function visPanel(pid){
       ${pid===T.rod?'<span class="maerke">⭐ Det er mig</span>':''}</div></div>
     <div class="panelIndhold">
       <div class="raekke" style="margin:12px 0"><button class="knap prim lille" data-h="ret">✏️ Ret</button><button class="knap lille" data-h="trae">🌳 Vis i træet</button>
-        <button class="knap lille" data-h="foto">📷 Foto</button><button class="knap lille" data-h="udforsk">🔎 Søg efter slægt</button></div>
+        <button class="knap lille" data-h="foto">📷 Foto</button><button class="knap lille" data-h="overalt">🔎 Søg overalt</button><button class="knap lille" data-h="udforsk">🌿 Find slægtninge</button></div>
       ${fsMatch?`<div class="kort" style="background:#fff6df;border-color:#ecd39b;cursor:pointer" data-h="forslag">🍃 <b>${fsMatch} forslag</b> venter på godkendelse for ${esc((p.fornavn||"").split(" ")[0])} →</div>`:''}
       ${liv.length?`<h3>Liv</h3><div class="liv">${liv.map(([ik,t,h])=>`<div class="ik">${ik}</div><div><b>${t}</b> ${esc(haendTekst(h))}</div>`).join("")}</div>`:''}
       <h3 class="raekke" style="justify-content:space-between">Familie <button class="knap lille" data-h="retFam">${retFamilie?'Færdig':'Ret bånd'}</button></h3>
@@ -782,9 +866,10 @@ function visPanel(pid){
       <div class="muted" style="margin-top:6px">Børn</div><div>${chips(boern(pid))}<span class="chip tilfoej" data-tilf="barn">＋ Barn</span></div>
       ${soeskende(pid).length?`<div class="muted" style="margin-top:6px">Søskende</div><div>${chips(soeskende(pid))}</div>`:''}
       ${p.noter?`<h3>Noter</h3><div style="white-space:pre-wrap;font-size:14px">${esc(p.noter)}</div>`:''}
-      ${(p.kilder||[]).length||eks.wikitree||eks.wikidata?`<h3>Kilder</h3>${(p.kilder||[]).map(k=>`<div style="margin:4px 0">📄 ${k.url?`<a href="${esc(k.url)}" target="_blank" rel="noopener">${esc(k.navn||k.url)}</a>`:esc(k.navn)}</div>`).join("")}
+      ${(p.kilder||[]).length||eks.wikitree||eks.wikidata?`<h3>Kilder</h3>${(p.kilder||[]).map(k=>`<div style="margin:4px 0">📄 ${k.url?`<a href="${hr(k.url)}" target="_blank" rel="noopener">${esc(k.navn||k.url)}</a>`:esc(k.navn)}</div>`).join("")}
         ${eks.wikitree&&!(p.kilder||[]).some(k=>(k.url||"").includes(eks.wikitree))?`<div>🔗 <a href="https://www.wikitree.com/wiki/${esc(eks.wikitree)}" target="_blank" rel="noopener">WikiTree ${esc(eks.wikitree)}</a></div>`:''}
         ${eks.wikidata&&!(p.kilder||[]).some(k=>(k.url||"").includes(eks.wikidata))?`<div>🔗 <a href="https://www.wikidata.org/wiki/${esc(eks.wikidata)}" target="_blank" rel="noopener">Wikidata ${esc(eks.wikidata)}</a></div>`:''}`:''}
+      ${eks.geni?`<div>🔗 <a href="https://www.geni.com/profile/index/${esc(encodeURIComponent(eks.geni))}" target="_blank" rel="noopener">Samme person på Geni</a></div>`:''}${eks.familysearch?`<div>🔗 <a href="https://www.familysearch.org/tree/person/details/${esc(encodeURIComponent(eks.familysearch))}" target="_blank" rel="noopener">Samme person på FamilySearch</a></div>`:''}
       <h3>🌐 Søg videre</h3><div class="linkgitter">${kildeLinks(p)}</div>
       <div class="raekke" style="margin-top:22px;justify-content:space-between">${pid!==T.rod?'<button class="knap lille" data-h="mig">⭐ Det er mig</button>':'<span></span>'}<button class="knap lille fare" data-h="slet">🗑 Slet person</button></div>
       <p class="muted" style="margin-top:14px">${p.af?'Tilføjet af '+esc(p.af)+' · ':''}${p.oprettet?tidSiden(p.oprettet):''}</p>
@@ -801,7 +886,8 @@ function visPanel(pid){
     else if(h==="foto") vaelgFoto(pid);
     else if(h==="retFam"){ retFamilie=!retFamilie; visPanel(pid); }
     else if(h==="forslag"){ lukPanel(); godkendFilter={kilde:"",pid}; gaaTil("#godkend"); }
-    else if(h==="udforsk"){ try{ const j=await post("/udforsk",{pid}); toast(j.ok?"Søger efter "+navn(p)+" på WikiTree og Wikidata …":j.besked); setTimeout(()=>opdater(),2500); setTimeout(()=>opdater(),9000); }catch(e){ toast(e.message); } }
+    else if(h==="overalt") soegPerson(pid);
+    else if(h==="udforsk"){ try{ const j=await post("/udforsk",{pid}); toast(j.ok?"Søger efter "+navn(p)+" og familien …":j.besked); setTimeout(()=>opdater(),2500); setTimeout(()=>opdater(),9000); }catch(e){ toast(e.message); } }
     else if(h==="mig"){ try{ await post("/indstillinger",{rod:pid}); traeIndst.rod=""; gemTraeIndst(); await opdater(true); toast("Træet tager nu udgangspunkt i "+navn(p)); }catch(e){ toast(e.message); } }
     else if(h==="slet"){ if(!confirm("Slet "+navn(p)+" fra træet? Det kan ikke fortrydes (men der ligger kopier under ⚙️ efter en import).")) return;
       try{ await post("/slet",{id:pid}); lukPanel(); await opdater(true); toast("Slettet"); }catch(e){ toast(e.message); } }
@@ -903,8 +989,8 @@ function visIndst(fane){
     ind=`<label class="tjek"><input type="checkbox" id="iAuto" ${I.auto!==false?"checked":""}> Søg automatisk hver 6. time</label>
       <label class="tjek"><input type="checkbox" id="iDoede" ${I.kun_doede!==false?"checked":""}> Søg kun efter afdøde (anbefalet – beskytter levende familie)</label>
       <h3>Kilder</h3>
-      <label class="tjek"><input type="checkbox" id="iWT" ${(I.kilder||{}).wikitree!==false?"checked":""}> <span><b>WikiTree</b> <span class="muted">– gratis fællestræ med mange danske aner</span></span></label>
-      <label class="tjek"><input type="checkbox" id="iWD" ${(I.kilder||{}).wikidata!==false?"checked":""}> <span><b>Wikidata</b> <span class="muted">– kendte personer, adel og kongehuse</span></span></label>
+      ${Object.entries(KN()).map(([k,x])=>{ const st=((INDST.kildetjek||{}).kilder||{})[k]; return `<label class="tjek"><input type="checkbox" data-kilde="${k}" ${(I.kilder||{})[k]!==false?"checked":""}> <span><b>${esc(x.navn)}</b> <span class="muted">– ${esc(x.tekst)}</span>${st?(st.ok?' <span class="maerke hoej">svarer</span>':` <span class="maerke" style="background:#fbe3dd;color:#8a2b1b">${esc(st.fejl)}</span>`):''}</span></label>`; }).join("")}
+      <div class="raekke"><button class="knap lille" id="iTjek">📡 Tjek om kilderne svarer</button>${(INDST.kildetjek||{}).tid?`<span class="muted">Sidst tjekket ${tidSiden(INDST.kildetjek.tid)}</span>`:''}</div>
       <h3>Hvor sikker skal et fund være?</h3>
       <div class="raekke"><input type="range" id="iScore" min="40" max="90" step="5" value="${I.min_score||60}" style="flex:1;accent-color:var(--skov2)"><b id="iScoreT">${I.min_score||60} %</b></div>
       <p class="muted">Lavere giver flere forslag (også flere forkerte). Højere giver færre, men sikrere.</p>
@@ -916,9 +1002,9 @@ function visIndst(fane){
       <h3>Kopier</h3>${INDST.kopier.length?INDST.kopier.map(k=>`<div class="raekke" style="justify-content:space-between;margin:4px 0"><span>${esc(k.navn.replace(/\.json$/,""))} <span class="muted">· ${k.personer} personer</span></span><button class="knap lille" data-gendan="${esc(k.navn)}">Gendan</button></div>`).join(""):'<p class="muted">Ingen kopier endnu. De laves automatisk før hver import.</p>'}`;
   } else {
     ind=`<div style="font-size:14.5px"><p><b>1. Start med dig selv</b> og dem du kender: forældre, bedsteforældre, oldeforældre. Tryk på ＋ i træet for at tilføje.</p>
-      <p><b>2. Programmet udforsker selv.</b> For hver afdød person søger det på WikiTree og Wikidata. Finder det et match, kommer det under ✅ Godkend, og du får besked på telefonen.</p>
-      <p><b>3. Du godkender.</b> Når du godkender, at en person er den samme, henter programmet forældre, ægtefæller og børn derfra som nye forslag. Sådan vokser træet generation for generation. Intet kommer ind uden din godkendelse, og afviste forslag kommer ikke igen.</p>
-      <p><b>4. Søg videre selv.</b> Ved hver person er der knapper til FamilySearch, Danish Family Search, Link-Lives, Arkivalieronline m.fl. med navnet udfyldt.</p>
+      <p><b>2. Programmet udforsker selv.</b> For hver afdød person søger det på ${esc(kildeOrd())}, også med gamle stavemåder. Finder det noget, kommer det under ✅ Godkend, og du får besked på telefonen.</p>
+      <p><b>3. Du godkender.</b> Når du godkender, at en person er den samme, henter programmet forældre, ægtefæller og børn derfra som nye forslag. Kender WikiTree flere generationer, kan du tilføje hele grenen på én gang. Intet kommer ind uden din godkendelse, og afviste forslag kommer ikke igen.</p>
+      <p><b>4. Søg overalt.</b> Under 🔎 Udforsk kan du skrive fx »Jens Hansen f. 1850 i Vildbjerg« og spørge alle kilder på én gang. Derfra kan du gå videre til Link-Lives, FamilySearch, Danish Family Search, Arkivalieronline m.fl.</p>
       <p><b>Del med familien:</b> Alle med en Home Assistant-bruger kan åbne <a href="${del}">${esc(del)}</a> og hjælpe med at godkende. På iPhone: åbn adressen i Safari → Del → Føj til hjemmeskærm.</p>
       <p class="muted">Version ${esc(INDST.version)} · logget ind som ${esc(INDST.mig.navn)}</p></div>`;
   }
@@ -931,7 +1017,8 @@ function visIndst(fane){
   if($("iTest")) $("iTest").onclick=async()=>{ if(!(INDST.indst.notify||[]).length){ toast("Vælg først hvor beskeden skal sendes hen"); return; } try{ await post("/indstillinger",{test_notify:true}); toast("Testbesked sendt"); }catch(e){ toast(e.message); } };
   if($("iAuto")) $("iAuto").onchange=e=>gem({auto:e.target.checked});
   if($("iDoede")) $("iDoede").onchange=e=>gem({kun_doede:e.target.checked});
-  if($("iWT")) [$("iWT"),$("iWD")].forEach(c=>c.onchange=()=>gem({kilder:{wikitree:$("iWT").checked,wikidata:$("iWD").checked}}));
+  B.querySelectorAll("[data-kilde]").forEach(c=>c.onchange=()=>gem({kilder:Object.fromEntries([...B.querySelectorAll("[data-kilde]")].map(x=>[x.dataset.kilde,x.checked]))}));
+  if($("iTjek")) $("iTjek").onclick=async e=>{ e.target.disabled=true; e.target.textContent="Tjekker …"; try{ INDST.kildetjek=await post("/kildetjek",{}); visIndst("soeg"); }catch(er){ toast(er.message); e.target.disabled=false; e.target.textContent="📡 Tjek om kilderne svarer"; } };
   if($("iScore")){ $("iScore").oninput=e=>$("iScoreT").textContent=e.target.value+" %"; $("iScore").onchange=e=>gem({min_score:+e.target.value}); }
   if($("iRod")) $("iRod").onclick=()=>vaelgPerson("Hvem er dig?",async pid=>{ await gem({rod:pid}); traeIndst.rod=""; gemTraeIndst(); await opdater(true); aabnIndst("soeg"); });
   B.querySelectorAll("[data-imp]").forEach(b=>b.onclick=()=>importer(b.dataset.imp));
@@ -952,9 +1039,12 @@ function importer(maade){
 const sIn=$("soeg"), sRes=$("soegRes");
 sIn.addEventListener("input",()=>{ const q=sIn.value.trim().toLowerCase(); if(!q){ sRes.classList.add("hidden"); return; }
   const ids=Object.keys(P()).filter(id=>navnId(id).toLowerCase().includes(q)).slice(0,12);
-  sRes.innerHTML=ids.map(id=>`<button data-pid="${id}">${avatarHtml(id)}<span><b>${esc(navnId(id))}</b><br><span class="muted">${esc(aarTekst(P()[id]))}</span></span></button>`).join("")||'<div class="muted" style="padding:12px">Ingen med det navn</div>';
+  sRes.innerHTML=ids.map(id=>`<button data-pid="${id}">${avatarHtml(id)}<span><b>${esc(navnId(id))}</b><br><span class="muted">${esc(aarTekst(P()[id]))}</span></span></button>`).join("")||'<div class="muted" style="padding:12px">Ingen i dit træ med det navn</div>';
+  sRes.innerHTML+=`<button data-overalt="1"><span style="font-size:20px;width:40px;text-align:center">🔎</span><span><b>Søg overalt</b><br><span class="muted">efter »${esc(sIn.value.trim())}«</span></span></button>`;
+  sRes.querySelector("[data-overalt]").onclick=()=>{ const t=sIn.value.trim(); sRes.classList.add("hidden"); sIn.value=""; sIn.blur(); soegOveralt(t); };
   sRes.classList.remove("hidden");
   sRes.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>{ sRes.classList.add("hidden"); sIn.value=""; aabnPanel(b.dataset.pid); }); });
+sIn.addEventListener("keydown",e=>{ if(e.key==="Enter"&&sIn.value.trim()){ const f=sRes.querySelector("button"); if(f&&!sRes.classList.contains("hidden")) f.click(); } });
 document.addEventListener("click",e=>{ if(!e.target.closest(".soeg")) sRes.classList.add("hidden"); });
 $("indstKnap").onclick=()=>aabnIndst();
 $("logo").onclick=()=>{ traeIndst.rod=""; gemTraeIndst(); gaaTil("#trae"); };

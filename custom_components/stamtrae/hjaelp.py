@@ -129,6 +129,95 @@ def norm_navn(navn: str) -> str:
     return " ".join(n.split())
 
 
+# Fornavne der i kirkebøger og folketællinger blev brugt i flæng om samme person. Det første navn i gruppen er "hovednavnet".
+_GRUPPER = """
+kristen christen kresten chresten kristian christian krestian chr kr
+niels nils nels nicolai nikolaj nikolai
+peder peter per petter peiter pedr
+hans johannes johan johann john
+jens jes
+jørgen jürgen georg jörgen
+søren severin sören
+lars laurits laust lauritz laurids lauritz lavrids lauri
+mads mathias matthias mathies mattis
+rasmus erasmus
+anders andreas
+ole oluf olaf olav oluff ol
+poul povl paul povel paulus
+knud knut canute
+jakob jacob
+karl carl
+frederik fredrik friedrich friderich
+vilhelm wilhelm
+mikkel michael michel mikael
+morten martin
+thomas tomas
+jeppe jep jacob
+iver ivar iffuer
+gregers gregorius
+bertel berthel bertil
+ane anne anna ana
+maren marie maria mari marn
+karen karn kathrine cathrine katrine catharina katharina trine cathrina
+kirsten kirstine christine kristine kirstin stine christina
+johanne johanna hanne
+mette margrethe margrete margaretha margareta grethe
+dorthe dorthea dorte dorothea
+birthe birgitte berthe berte birte bertha
+sidsel cecilie zidsel sidse cecilia
+inger ingeborg inge
+elisabeth lisbeth else elsebeth elsa lise ellisabeth
+magdalene malene lene magdalena
+abelone apollone apelone
+sofie sophie sophia zofie
+karoline caroline line
+vilhelmine wilhelmine mine
+bodil boel bodild
+ellen helene elene helena
+gertrud giertrud gjertrud
+"""
+
+
+def _enkel(o: str) -> str:
+    """Et ord uden endelser og dobbeltbogstaver, så stavevarianter falder sammen."""
+    return norm_navn(o)
+
+
+_KANON: dict[str, str] = {}
+_ALTERNATIVER: dict[str, list[str]] = {}
+for _linje in _GRUPPER.strip().splitlines():
+    _ord = _linje.split()
+    for _o in _ord:
+        _KANON.setdefault(_enkel(_o), _enkel(_ord[0]))
+        _ALTERNATIVER.setdefault(_enkel(_o), [x for x in _ord if x != _o and len(x) > 2])
+
+
+_HOVEDNAVNE = set(_KANON.values())
+
+
+def kanon(o: str) -> str:
+    """Hovednavnet for et fornavn (Christen, Kresten og Christian → samme)."""
+    e = _enkel(o)
+    return _KANON.get(e, e)
+
+
+def patronym(navn: str) -> str:
+    """Fornavnet bag et -sen/-datter-navn: Pedersen, Petersen og Pedersdatter → samme. '' hvis det ikke er sådan et navn."""
+    n = norm_navn(navn).split()
+    if not n:
+        return ""
+    m = re.fullmatch(r"(.{2,}?)s?(sen|dater)", n[-1])
+    if not m:
+        return ""
+    return _KANON.get(m[1] + "s") or _KANON.get(m[1], m[1])  # Nielsen → niel(s), Pedersen → peder
+
+
+def _initialer(navn: str) -> list[str]:
+    """['h', 'c'] for »H.C.« og »H. C.«, ellers []."""
+    dele = [x for x in re.split(r"[.\s]+", navn.lower().strip()) if x]
+    return dele if dele and all(len(x) == 1 for x in dele) else []
+
+
 def navn_lighed(a: str, b: str) -> float:
     """0–1: hvor godt to navne passer. Ét fælles fornavn tæller meget (folk brugte ofte kun ét af fornavnene)."""
     na, nb = norm_navn(a), norm_navn(b)
@@ -136,25 +225,104 @@ def navn_lighed(a: str, b: str) -> float:
         return 0.0
     if na == nb:
         return 1.0
+    ia, ib = _initialer(a), _initialer(b)
+    if ia or ib:  # H.C. og Hans Christian
+        x, y = ia or [o[0] for o in a.lower().split()], ib or [o[0] for o in b.lower().split()]
+        return 0.8 if x == y and len(x) > 1 else 0.6 if x[0] == y[0] else 0.0
+    pa, pb = patronym(a), patronym(b)
+    if pa and pa == pb and len(na.split()) == len(nb.split()) == 1:
+        return 0.95  # Pedersen / Pedersdatter / Petersen
+    if pa in _HOVEDNAVNE and pb in _HOVEDNAVNE and pa != pb:
+        return 0.4   # Hansen / Jensen ligner hinanden, men er to forskellige navne
+    hel = SequenceMatcher(None, na, nb).ratio()
     ta, tb = set(na.split()), set(nb.split())
     faelles = ta & tb
-    hel = SequenceMatcher(None, na, nb).ratio()
     if faelles:
         return max(hel, 0.75 + 0.25 * len(faelles) / max(len(ta), len(tb)))
+    ka, kb = {_KANON.get(x, x) for x in ta}, {_KANON.get(x, x) for x in tb}
+    if ka & kb:  # samme navn i en anden form (Kirsten / Christine)
+        return max(hel, 0.7 + 0.22 * len(ka & kb) / max(len(ka), len(kb)))
+    if ta <= _KANON.keys() and tb <= _KANON.keys():
+        return 0.5  # to kendte, forskellige navne (Maren / Karen)
     # sammenlign bedste ordpar
     bedst = max(SequenceMatcher(None, x, y).ratio() for x in ta for y in tb)
     return max(hel, bedst * 0.9)
 
 
+_ALMINDELIGE = {kanon(x) for x in ("jens", "niels", "hans", "peder", "søren", "lars", "anders", "rasmus", "kristen", "jørgen", "ole", "poul", "mads", "morten", "knud",
+                                   "ane", "maren", "karen", "kirsten", "johanne", "mette", "dorthe", "birthe", "inger", "elisabeth", "sidsel", "ellen")}
+
+
+def almindeligt_navn(fornavn: str, efternavn: str) -> bool:
+    """Jens Pedersen o.l.: så mange hed det samme, at navn og årstal ikke er nok."""
+    dele = (fornavn or "").split()
+    return len(dele) == 1 and kanon(dele[0]) in _ALMINDELIGE and patronym(efternavn) in _ALMINDELIGE
+
+
+def varianter(besk: dict, maks: int = 4) -> list[tuple[str, str]]:
+    """De (fornavn, efternavn)-par der er værd at søge på for en person. Det mest sandsynlige først."""
+    fornavne = (besk.get("fornavn") or "").split()
+    en = (besk.get("efternavn") or "").strip()
+    if not fornavne:
+        return [("", en)] if en else []
+    f0 = fornavne[0]
+    ud = [(f0, en)]
+    lav = en.lower()
+    if besk.get("koen") != "M":  # kvinder: -datter før ca. 1870, -sen efter, og mandens navn som gift
+        if lav.endswith("sen") and patronym(en):
+            ud.append((f0, en[:-2].rstrip("s") + "sdatter"))
+        elif lav.endswith("datter"):
+            ud.append((f0, en[:-6] + "en" if lav.endswith("sdatter") else en[:-6] + "sen"))
+    far = (besk.get("far") or "").split()
+    if far and patronym(en) != kanon(far[0]):
+        f = far[0]
+        if besk.get("koen") == "K":
+            ud.append((f0, f + ("datter" if f.endswith("s") else "sdatter")))
+        else:
+            ud.append((f0, f + ("sen" if f[-2:] in ("us", "as", "is") else "en" if f.endswith("s") else "sen")))
+    alt = _ALTERNATIVER.get(_enkel(f0), [])
+    ud += [(x.capitalize(), en) for x in alt[:2]]
+    if len(fornavne) > 1:
+        ud.append((fornavne[1], en))
+    for x in besk.get("andre") or []:
+        ud.append((f0, x))
+    set_, rene = set(), []
+    for a, b in ud:
+        n = (a.lower(), b.lower())
+        if n not in set_ and (a or b):
+            set_.add(n)
+            rene.append((a, b))
+    return rene[:maks]
+
+
+STED_STOJ = {"", "sogn", "denmark", "danmark", "dk", "amt", "amts", "herred", "kommune", "region", "by", "i", "og", "ved", "county", "parish", "danish", "kirke"}
+
+
+def sted_ord(*steder: str) -> set[str]:
+    """De ord i et stednavn der siger noget (uden 'sogn', 'amt', 'Danmark' osv.)."""
+    ud: set[str] = set()
+    for s in steder:
+        ud |= {x for x in re.split(r"[ ,/()]+", norm_navn(re.sub(r"[,/()]", " ", s or ""))) if len(x) > 2}
+    return ud - {norm_navn(x) for x in STED_STOJ}
+
+
+def _fuld(dato) -> str:
+    """Datoen hvis den er kendt på dagen, ellers ''."""
+    d = str(dato or "")
+    return d if re.fullmatch(r"\d{4}-\d{2}-\d{2}", d) else ""
+
+
 def score_match(mine: dict, deres: dict) -> tuple[int, list[str]]:
     """Hvor sikker (0–100) er det, at to personbeskrivelser er samme person? Returnerer også begrundelser.
 
-    mine/deres: {fornavn, efternavn, koen, foedt:{dato,sted}, doed:{dato,sted}, far, mor} (far/mor er navne)
+    mine/deres: {fornavn, efternavn, koen, foedt:{dato,sted}, doed:{dato,sted}, far, mor} (far/mor er navne).
+    Valgfrit: andre (andre efternavne, fx som gift) og i mine også skoen (skønnet fødselsår ud fra familien).
     """
     grunde: list[str] = []
     fn = navn_lighed(mine.get("fornavn", ""), deres.get("fornavn", ""))
-    en_a, en_b = mine.get("efternavn", ""), deres.get("efternavn", "")
-    en = navn_lighed(en_a, en_b) if en_a and en_b else 0.6
+    en_a = [x for x in [mine.get("efternavn", ""), *(mine.get("andre") or [])] if x]
+    en_b = [x for x in [deres.get("efternavn", ""), *(deres.get("andre") or [])] if x]
+    en = max((navn_lighed(x, y) - (0.04 if i or j else 0) for i, x in enumerate(en_a) for j, y in enumerate(en_b)), default=0.6)
     if fn < 0.6:
         return 0, ["fornavn passer ikke"]
     point = fn * 30 + en * 20
@@ -165,44 +333,107 @@ def score_match(mine: dict, deres: dict) -> tuple[int, list[str]]:
     ka, kb = mine.get("koen"), deres.get("koen")
     if ka and kb and ka != kb:
         return 0, ["køn passer ikke"]
+    beviser = 0  # noget ud over navnet der taler for
 
-    def aar_point(felt: str, tekst: str, maks: float) -> float:
-        a = aar((mine.get(felt) or {}).get("dato"))
-        b = aar((deres.get(felt) or {}).get("dato"))
+    def aar_point(felt: str, tekst: str, dagen: str, maks: float) -> float:
+        nonlocal beviser
+        da, db = (mine.get(felt) or {}).get("dato"), (deres.get(felt) or {}).get("dato")
+        a, b = aar(da), aar(db)
         if a is None or b is None:
             return maks * 0.35
         diff = abs(a - b)
         if diff == 0:
+            beviser += 1
+            if _fuld(da) and _fuld(db):
+                if _fuld(da) == _fuld(db):
+                    grunde.append(f"{dagen} passer på dagen")
+                    beviser += 2
+                    return maks + 12
+                return maks * 0.4  # samme år, men en anden dag
             grunde.append(f"{tekst} {a} passer")
             return maks
         if diff <= 2:
             grunde.append(f"{tekst} næsten ens ({a}/{b})")
+            beviser += 1
             return maks * 0.75
         if diff <= 5:
             return maks * 0.3
         return -maks  # klart forskellige år
-    point += aar_point("foedt", "fødselsår", 25)
-    point += aar_point("doed", "dødsår", 10)
+    point += aar_point("foedt", "fødselsår", "fødselsdagen", 25)
+    point += aar_point("doed", "dødsår", "dødsdagen", 10)
 
-    def sted_point(felt: str, maks: float) -> float:
-        a = norm_navn((mine.get(felt) or {}).get("sted", ""))
-        b = norm_navn((deres.get(felt) or {}).get("sted", ""))
-        if not a or not b:
-            return maks * 0.3
-        ta = set(re.split(r"[ ,]+", a)) - {"", "sogn", "denmark", "danmark", "amt", "herred"}
-        tb = set(re.split(r"[ ,]+", b)) - {"", "sogn", "denmark", "danmark", "amt", "herred"}
-        if ta & tb:
-            grunde.append("stedet passer")
-            return maks
-        return 0
-    point += sted_point("foedt", 10)
+    skoen, deres_aar = mine.get("skoen"), aar((deres.get("foedt") or {}).get("dato"))
+    if skoen and deres_aar and aar((mine.get("foedt") or {}).get("dato")) is None:
+        afvig = abs(skoen - deres_aar)
+        if afvig > 35:
+            return 0, ["levede på et andet tidspunkt"]
+        if afvig <= 12:
+            grunde.append("alderen passer med familien")
+            point += 5
+
+    ta, tb = sted_ord((mine.get("foedt") or {}).get("sted", "")), sted_ord((deres.get("foedt") or {}).get("sted", ""))
+    if not ta or not tb:
+        point += 3
+    elif ta & tb:
+        grunde.append("stedet passer")
+        beviser += 1
+        point += 10
+    else:
+        da, db = sted_ord((mine.get("doed") or {}).get("sted", "")), sted_ord((deres.get("doed") or {}).get("sted", ""))
+        if (ta | da) & (tb | db):
+            grunde.append("et sted går igen")
+            beviser += 1
+            point += 5
     for rolle, tekst in (("far", "faderens navn"), ("mor", "moderens navn")):
         a, b = mine.get(rolle), deres.get(rolle)
         if a and b:
-            l = navn_lighed(a, b)
-            if l >= 0.75:
+            if navn_lighed(a, b) >= 0.75:
                 point += 5
+                beviser += 1
                 grunde.append(f"{tekst} passer")
             else:
                 point -= 8
+    if not beviser:
+        return max(0, min(50, round(point))), grunde + ["⚠ kun navnet passer"]
+    if beviser < 2 and almindeligt_navn(mine.get("fornavn", ""), mine.get("efternavn", "")):
+        point -= 12
+        grunde.append("⚠ almindeligt navn – tjek godt efter")
     return max(0, min(100, round(point))), grunde
+
+
+# ------------------------------------------------------------------ fri søgetekst
+
+
+def tolk_soegning(tekst: str) -> dict:
+    """'Jens Peter Hansen f. 1850 d. 1912 i Vildbjerg' → {fornavn, efternavn, foedt, doed, sted}."""
+    t = " " + " ".join((tekst or "").replace(",", " , ").split()) + " "
+    ud = {"fornavn": "", "efternavn": "", "foedt": "", "doed": "", "sted": ""}
+    dato = r"(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4})"
+    m = re.search(r"\b" + dato + r"\s*[-–]\s*" + dato + r"\b", t)
+    if m:
+        ud["foedt"], ud["doed"] = m[1], m[2]
+        t = t.replace(m[0], " | ", 1)
+    for felt, ord_ in (("foedt", r"(?:født|foedt|f\.|f|\*)"), ("doed", r"(?:død|doed|d\.|d|†)")):
+        m = re.search(r"\s" + ord_ + r"\s*(?:den\s+|ca\.?\s+)?" + dato + r"(?=\s)", t, re.I)
+        if m and not ud[felt]:
+            ud[felt] = m[1]
+            t = t.replace(m[0], " | ", 1)
+    m = re.search(r"\s" + dato + r"(?=\s)", t)
+    if m and not ud["foedt"]:
+        ud["foedt"] = m[1]
+        t = t.replace(m[0], " | ", 1)
+    m = re.search(r"\s(?:i|fra|ved|,)\s+([A-Za-zÆØÅæøåÖöÄäÜü][^\d]*)$", t)
+    if m:
+        ud["sted"] = " ".join(m[1].replace(",", " ").split())
+        t = t[:m.start()]
+    rene = lambda x: [o for o in x.replace(",", " ").split() if re.search(r"[^\W\d]", o)]  # noqa: E731
+    dele = [d for d in (rene(x) for x in t.split("|")) if d]
+    ord_ = dele[0] if dele else []
+    if len(dele) > 1 and not ud["sted"]:  # det der står efter årstallet er stedet: »Jens Hansen 1850 Vildbjerg«
+        ud["sted"] = " ".join(dele[-1])
+    if len(ord_) == 1:
+        ud["fornavn" if _enkel(ord_[0]) in _KANON else "efternavn"] = ord_[0]
+    elif ord_:
+        ud["fornavn"], ud["efternavn"] = " ".join(ord_[:-1]), ord_[-1]
+    ud["foedt"], ud["doed"] = norm_dato(ud["foedt"]), norm_dato(ud["doed"])
+    return ud
