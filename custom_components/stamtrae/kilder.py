@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import html
+import json
 import logging
 import re
 import sqlite3
@@ -49,6 +50,10 @@ WT_FELTER = "Id,Name,FirstName,MiddleName,LastNameAtBirth,LastNameCurrent,LastNa
 FAELLES_KVOTE = {"wikipedia": "wikimedia", "wikidata": "wikimedia"}
 
 
+class IkkeData(ValueError):
+    """Siden svarede, men ikke med data (fx en besked om at vente eller en vedligeholdelsesside)."""
+
+
 class Opslag:
     """HTTP med høflig fart og tæller. Beder en side om en pause (429/503), ventes der så længe, den siger, og så prøves der én gang til."""
 
@@ -79,7 +84,16 @@ class Opslag:
                         self._naeste[kvote] = time.monotonic() + pause + 0.5
                         continue
                 r.raise_for_status()
-                return await r.json(content_type=None)
+                tekst = (await r.text(errors="replace")).strip()
+                if len(tekst) < 3:
+                    return None  # intet fundet
+                try:
+                    return json.loads(tekst, strict=False)
+                except ValueError:
+                    if forsoeg == 1:  # prøv én gang til efter en pause
+                        self._naeste[kvote] = time.monotonic() + min(20, self.maks_pause)
+                        continue
+                    raise IkkeData(f"{r.headers.get('Content-Type', '')} {len(tekst)} tegn: {_ren(tekst[:3000])[:90]!r} … {tekst[-40:]!r}") from None
         return None
 
 
@@ -540,9 +554,9 @@ class Udforsker:
                         if op.pr_side.get(k, 0) > foer:
                             st["i_traek"], st["fejl"] = 0, ""
                     except FEJL as e:
-                        travlt = isinstance(e, aiohttp.ClientResponseError) and e.status in (429, 503)
+                        travlt = isinstance(e, IkkeData) or (isinstance(e, aiohttp.ClientResponseError) and e.status in (429, 503))
                         st["i_traek"] = 3 if travlt else st["i_traek"] + 1
-                        st["fejl"] = f"HTTP {e.status}" if isinstance(e, aiohttp.ClientResponseError) else type(e).__name__
+                        st["fejl"] = f"HTTP {e.status}" if isinstance(e, aiohttp.ClientResponseError) else f"svarede ikke med data: {e}" if isinstance(e, IkkeData) else type(e).__name__
                         if st["i_traek"] == 3:
                             _LOGGER.warning("Stamtræ: %s svarer ikke rigtigt (%s) og springes over i denne runde", KILDER[k]["navn"], st["fejl"])
                     st["opslag"] = op.pr_side.get(k, 0)
