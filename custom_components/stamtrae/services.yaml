@@ -17,6 +17,16 @@ tilfoej:
       example: '[{"id": "0123456789", "data": {"noter": "Bor i Odense"}}]'
       selector:
         object:
+    fjern:
+      name: Fjern bånd
+      description: "Liste med a og b: et forkert bånd mellem to personer (forælder og barn, eller partnere), der skal løses først."
+      selector:
+        object:
+    vielser:
+      name: Vielser
+      description: "Liste med a, b, dato og sted for par, der er i træet."
+      selector:
+        object:
     relationer:
       name: Bånd
       description: "Liste med hvem, rolle og til: hvem bliver far, mor, foraelder, partner eller barn af til."

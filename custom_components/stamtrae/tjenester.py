@@ -16,6 +16,7 @@ from homeassistant.exceptions import ServiceValidationError, Unauthorized
 
 from .const import DOMAIN, VERSION
 from .data import PERSON_FELTER, ROLLE_TEKST
+from .hjaelp import norm_dato
 
 if TYPE_CHECKING:
     from . import App
@@ -29,6 +30,9 @@ TILFOEJ = vol.Schema({
     vol.Optional("relationer", default=list): [BAAND.extend({vol.Required("hvem"): str})],
     # kun de felter, der er med i data, bliver ændret
     vol.Optional("rettelser", default=list): [vol.Schema({vol.Required("id"): str, vol.Required("data"): vol.All(dict, vol.Length(min=1))})],
+    # forkerte bånd mellem to personer (forælder/barn eller partnere) – løses, før de nye lægges ind
+    vol.Optional("fjern", default=list): [vol.Schema({vol.Required("a"): str, vol.Required("b"): str})],
+    vol.Optional("vielser", default=list): [vol.Schema({vol.Required("a"): str, vol.Required("b"): str, vol.Optional("dato", default=""): str, vol.Optional("sted", default=""): str})],
 })
 
 AFKOBL = vol.Schema({vol.Required("id"): str, vol.Required("kilde"): str, vol.Optional("slet", default=list): [str], vol.Optional("kun_vis", default=False): bool})
@@ -60,11 +64,15 @@ def registrer(hass: HomeAssistant, app: App) -> None:
         af = await _bruger(call)
         t = app.trae
         nye, baand, rettelser = call.data["personer"], call.data["relationer"], call.data["rettelser"]
-        if not nye and not baand and not rettelser:
+        fjern, vielser = call.data["fjern"], call.data["vielser"]
+        if not any((nye, baand, rettelser, fjern, vielser)):
             raise ServiceValidationError("Der er ikke noget at tilføje")
         async with app.laas:
             # tjek alt, før noget ændres
             kendt = set(t.personer)
+            for x in fjern:
+                if x["b"] not in {*t.foraeldre(x["a"]), *t.boern(x["a"]), *t.partnere(x["a"])}:
+                    raise ServiceValidationError(f"Der er ikke noget bånd mellem {x['a']} og {x['b']}")
             for x in rettelser:
                 if x["id"] not in kendt:
                     raise ServiceValidationError(f"Kender ikke {x['id']}")
@@ -84,8 +92,17 @@ def registrer(hass: HomeAssistant, app: App) -> None:
                     if r and r not in kendt:
                         raise ServiceValidationError(f"Kender ikke {r}")
 
+            for x in vielser:
+                for r in (x["a"], x["b"]):
+                    if r not in kendt:
+                        raise ServiceValidationError(f"Kender ikke {r}")
+
             kopi = await hass.async_add_executor_job(t.kopi, "foer-tilfoej")
             ider: dict[str, str] = {}
+            hvem = lambda i: f"{t.personer[i].get('fornavn', '')} {t.personer[i].get('efternavn', '')}".strip()  # noqa: E731
+            for x in fjern:
+                t.fjern_relation(x["a"], x["b"])
+                t.log_tilfoej(af, f"Fjernede båndet mellem {hvem(x['a'])} og {hvem(x['b'])}")
             slaa = lambda r: ider.get(r, r) if r else None  # noqa: E731
             for x in nye:
                 pid = ider[x["noegle"]] = t.ny_person(x["data"], af)
@@ -95,6 +112,8 @@ def registrer(hass: HomeAssistant, app: App) -> None:
                 t.log_tilfoej(af, f"Oprettede {p.get('fornavn', '')} {p.get('efternavn', '')}".strip())
             for b in baand:
                 t.tilknyt(slaa(b["til"]), b["rolle"], slaa(b["hvem"]), slaa(b.get("anden")))
+            for x in vielser:
+                t.saet_gift(slaa(x["a"]), slaa(x["b"]), {"dato": norm_dato(x["dato"]), "sted": x["sted"].strip()[:200]})
             for x in rettelser:
                 t.ret_person(x["id"], x["data"])
                 p = t.personer[x["id"]]
