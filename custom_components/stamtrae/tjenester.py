@@ -1,7 +1,7 @@
 """Handlinger i Home Assistant, så personer kan slås op og lægges ind uden at åbne appen. Kun for administratorer.
 
-- stamtrae.hent:    hele træet i kort form (navne, årstal og bånd)
-- stamtrae.tilfoej: nye personer og bånd. Alt tjekkes først, og der gemmes en kopi af træet, så det kan fortrydes.
+- stamtrae.hent:    hele træet i kort form (navne, årstal, noter og bånd)
+- stamtrae.tilfoej: nye personer, bånd og rettelser. Alt tjekkes først, og der gemmes en kopi af træet, så det kan fortrydes.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError, Unauthorized
 
 from .const import DOMAIN, VERSION
-from .data import ROLLE_TEKST
+from .data import PERSON_FELTER, ROLLE_TEKST
 
 if TYPE_CHECKING:
     from . import App
@@ -26,6 +26,8 @@ TILFOEJ = vol.Schema({
         vol.Required("noegle"): str, vol.Required("data"): dict, vol.Optional("relation"): BAAND})],
     # person `hvem` bliver far/mor/partner/barn af `til`
     vol.Optional("relationer", default=list): [BAAND.extend({vol.Required("hvem"): str})],
+    # kun de felter, der er med i data, bliver ændret
+    vol.Optional("rettelser", default=list): [vol.Schema({vol.Required("id"): str, vol.Required("data"): vol.All(dict, vol.Length(min=1))})],
 })
 
 
@@ -44,7 +46,7 @@ def registrer(hass: HomeAssistant, app: App) -> None:
         ud = {}
         for pid, p in t.personer.items():
             far, mor = t.far_mor(pid)
-            d = {k: p[k] for k in ("fornavn", "efternavn", "koen", "foedt", "doed", "lever") if p.get(k) not in (None, "", {})}
+            d = {k: p[k] for k in ("fornavn", "efternavn", "koen", "foedt", "doed", "lever", "erhverv", "noter") if p.get(k) not in (None, "", {})}
             d.update({k: v for k, v in (("far", far), ("mor", mor), ("partnere", t.partnere(pid)), ("boern", t.boern(pid)),
                                         ("soeskende", t.soeskende(pid))) if v})
             ud[pid] = d
@@ -53,12 +55,17 @@ def registrer(hass: HomeAssistant, app: App) -> None:
     async def _tilfoej(call: ServiceCall) -> dict:
         af = await _bruger(call)
         t = app.trae
-        nye, baand = call.data["personer"], call.data["relationer"]
-        if not nye and not baand:
+        nye, baand, rettelser = call.data["personer"], call.data["relationer"], call.data["rettelser"]
+        if not nye and not baand and not rettelser:
             raise ServiceValidationError("Der er ikke noget at tilføje")
         async with app.laas:
             # tjek alt, før noget ændres
             kendt = set(t.personer)
+            for x in rettelser:
+                if x["id"] not in kendt:
+                    raise ServiceValidationError(f"Kender ikke {x['id']}")
+                if ukendt := set(x["data"]) - set(PERSON_FELTER) | set(x["data"]) & {"foto", "eksterne"}:
+                    raise ServiceValidationError(f"Kan ikke rette {', '.join(sorted(ukendt))}")
             for x in nye:
                 if x["noegle"] in kendt:
                     raise ServiceValidationError(f"Nøglen {x['noegle']} er brugt i forvejen")
@@ -84,6 +91,10 @@ def registrer(hass: HomeAssistant, app: App) -> None:
                 t.log_tilfoej(af, f"Oprettede {p.get('fornavn', '')} {p.get('efternavn', '')}".strip())
             for b in baand:
                 t.tilknyt(slaa(b["til"]), b["rolle"], slaa(b["hvem"]), slaa(b.get("anden")))
+            for x in rettelser:
+                t.ret_person(x["id"], x["data"])
+                p = t.personer[x["id"]]
+                t.log_tilfoej(af, f"Rettede {p.get('fornavn', '')} {p.get('efternavn', '')}".strip())
             await app.gem()
         return {"ider": ider, "kopi": kopi, "ver": t.ver}
 

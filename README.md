@@ -65,8 +65,8 @@ Datoer kan skrives som `2.3.1850`, `2. marts 1850`, `1850` eller `ca. 1850`.
 
 Til automationer og til hjælp udefra. Begge kræver en administrator.
 
-- `stamtrae.hent` giver alle personer i kort form med navne, årstal og bånd.
-- `stamtrae.tilfoej` lægger nye personer og bånd ind. Alt tjekkes først, og der gemmes en kopi af træet, som kan gendannes under ⚙️.
+- `stamtrae.hent` giver alle personer i kort form med navne, årstal, noter og bånd.
+- `stamtrae.tilfoej` lægger nye personer, bånd og rettelser ind. Alt tjekkes først, og der gemmes en kopi af træet, som kan gendannes under ⚙️.
 
 ## Installation
 
