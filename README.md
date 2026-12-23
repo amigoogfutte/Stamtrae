@@ -25,6 +25,18 @@ Under **🔎 Udforsk** (eller i søgefeltet øverst) skriver du det, du ved, fx 
 
 Samme person fundet flere steder vises kun én gang. Er en side nede, svarer de andre stadig, og du kan se hvilken det er. Under ⚙️ → Søgning kan du slå kilder til og fra og tjekke, om de svarer.
 
+## Folketællinger
+
+Under **🔎 Udforsk → 📜 Folketællinger** kan du lægge folketællinger ind, som du selv har hentet hos Rigsarkivet på [Folk i Fortiden](https://folkifortiden.dk/download-grunddata/) (1787–1901, et sogn, et amt eller hele landet).
+
+- Programmet foreslår, hvilke sogne og år du skal hente først ud fra dit træ.
+- Filen kan være `.csv`, `.txt` eller en `.zip` med flere. Kolonnerne genkendes af sig selv, og du kan rette dem, før filen læses ind.
+- Både den automatiske søgning og »Søg overalt« leder i dem. Fund vises med **hele husstanden**, og står der familie, du allerede har i træet, tæller det med i sikkerheden.
+- Godkender du et fund, gemmes folketællingen som kilde, og forældre, ægtefælle og børn i husstanden kommer som nye forslag. Plejebørn, tjenestefolk og svigerfamilie bliver ikke foreslået.
+- Filerne ligger kun i din Home Assistant (`/config/stamtrae/folketaelling.db`). Rigsarkivets vilkår: kun privat brug, undervisning og forskning, og data må ikke gives videre.
+
+Link-Lives må ikke gennemsøges af programmer, så der er kun en knap til siden.
+
 ## Programmet udforsker selv
 
 Hver 6. time gennemgår programmet træet fra dig og opad. Det sker også lige efter, at du har godkendt noget.

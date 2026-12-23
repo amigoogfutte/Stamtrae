@@ -115,6 +115,7 @@
   .maerke.gamleaviser{ background:#ece6da; color:#574a33; }
   .maerke.wikipedia{ background:#e9e9ee; color:#44445a; }
   .maerke.lex{ background:#f6e3df; color:#8b3524; }
+  .maerke.folketlling{ background:#f3e7cf; color:#7a5a1c; }
   .maerke.score{ background:#fff3d6; color:#8a6114; }
   .maerke.hoej{ background:#dff3e6; color:#1f6b3d; }
 
@@ -134,6 +135,15 @@
   .grunde span.pas{ background:#fdebd2; color:#8a5a14; }
   .uddrag{ font-family:var(--serif); font-size:14.5px; background:#f7f1e2; border-left:3px solid var(--guld); border-radius:0 10px 10px 0; padding:8px 12px; margin:8px 0; overflow-wrap:anywhere; }
   .uddrag mark{ background:var(--guld2); border-radius:3px; padding:0 2px; }
+  .hus{ width:100%; border-collapse:collapse; font-size:13.5px; margin:8px 0; background:#fff; border:1px solid var(--kant); border-radius:10px; overflow:hidden; }
+  .hus td{ padding:5px 8px; border-top:1px solid #f0e9da; vertical-align:top; } .hus tr:first-child td{ border-top:0; }
+  .hus td:nth-child(2){ white-space:nowrap; color:var(--muted); } .hus tr.mig{ background:var(--guld2); } .hus tr.kendt{ background:#e9f6ec; }
+  .hus small{ color:var(--muted); }
+  .kolv{ display:grid; grid-template-columns:minmax(110px,38%) 1fr; gap:6px 10px; align-items:center; font-size:14px; }
+  .kolv select{ padding:6px 8px; } .kolv small{ grid-column:2; color:var(--muted); margin-top:-4px; overflow-wrap:anywhere; }
+  .hentliste{ border:1px solid var(--kant); border-radius:12px; background:#fff; padding:2px 12px; }
+  .hentliste > div{ padding:8px 0; border-top:1px solid #f0e9da; } .hentliste > div:first-child{ border-top:0; }
+  .hentliste i{ font-style:normal; display:inline-block; background:#f3e7cf; color:#7a5a1c; font-weight:700; font-size:12.5px; border-radius:7px; padding:1px 7px; margin:2px 3px 0 0; }
   .grenliste{ margin:6px 0; font-size:14px; max-height:260px; overflow:auto; border:1px solid var(--kant); border-radius:10px; background:#fff; padding:4px 12px; }
   .grenliste .g{ color:var(--muted); font-size:12px; font-weight:700; margin:8px 0 2px; }
   .storsoeg{ position:relative; margin:12px 0 4px; }
@@ -219,7 +229,7 @@ function toast(t,ms){ const e=$("toast"); e.textContent=t; e.classList.remove("h
 let T=ls.get("st_trae",null) || {personer:{},familier:{},forslag:[],rod:"",ver:-1,log:[]};
 let UDF={}; let INDST=null;
 const KN=()=>T.kildenavne||{wikitree:{navn:"WikiTree"},wikidata:{navn:"Wikidata"},aviser:{navn:"Gamle aviser"},wikipedia:{navn:"Wikipedia"},lex:{navn:"Lex"}};
-const kildeOrd=()=>{ const n=Object.values(KN()).map(k=>k.navn); return n.length>1?(n.slice(0,-1).join(", ")+" og "+n[n.length-1]).replace("Gamle","gamle"):n.join(""); };
+const kildeOrd=()=>{ const n=Object.values(KN()).filter(k=>k.slags!=="lokal").map(k=>k.navn); return n.length>1?(n.slice(0,-1).join(", ")+" og "+n[n.length-1]).replace("Gamle","gamle"):n.join(""); };
 let rute={navn:"trae"};
 const P=()=>T.personer, F=()=>T.familier;
 const MDR=["januar","februar","marts","april","maj","juni","juli","august","september","oktober","november","december"];
@@ -290,7 +300,7 @@ async function handleLoginReturn(){ const q=new URLSearchParams(location.search)
   try{ authSet(await tokenRequest({grant_type:"authorization_code",code,client_id:CLIENT_ID})); toast("Logget ind"); }catch(e){ toast("Login mislykkedes – prøv igen"); } }
 async function api(path,opts={},retried){ const t=await getToken(retried);
   if(!t){ const e=new Error("login"); e.login=true; throw e; }
-  const r=await fetchT(path,Object.assign({},opts,{headers:Object.assign({},opts.headers||{},{Authorization:"Bearer "+t})}));
+  const r=await fetchT(path,Object.assign({},opts,{headers:Object.assign({},opts.headers||{},{Authorization:"Bearer "+t})}),opts.ms);
   if(r.status===401&&!retried) return api(path,opts,true);
   if(r.status===401){ authSet(null); const e=new Error("login"); e.login=true; throw e; }
   return r; }
@@ -648,7 +658,10 @@ function forslagKort(f){
   const p=f.person||{}; const sc=f.score||0;
   const siden=tidSiden(f.fundet);
   let titel, indhold;
-  if(f.type==="omtale"){
+  if(f.type==="ft"){
+    titel=`Er det <b>${esc(navn(til))}</b> ${aarTekst(til)?'('+esc(aarTekst(til))+')':''} i folketællingen ${f.aar}?`;
+    indhold=`${husHtml(f.husstand)}<p class="muted" style="margin:4px 0">Godkender du, gemmes folketællingen som kilde, og resten af familien i huset kommer som nye forslag.</p>`;
+  } else if(f.type==="omtale"){
     titel=`Er det <b>${esc(navn(til))}</b> ${aarTekst(til)?'('+esc(aarTekst(til))+')':''}, der er nævnt her?`;
     indhold=`${uddragHtml(f.uddrag,til)}<p class="muted" style="margin:4px 0">Godkender du, gemmes linket som kilde på personen. Der ændres ikke andet.</p>`;
   } else if(f.type==="gren"){
@@ -676,9 +689,11 @@ function forslagKort(f){
     <h4>${titel}</h4>${f.kilde.titel?`<div class="muted">${esc(f.kilde.titel)}</div>`:''}
     ${indhold}
     ${grundeHtml(f.grunde)}
-    <div class="raekke"><button class="knap prim" data-handling="godkend">✅ ${f.type==="gren"?"Tilføj hele grenen":"Godkend"}</button>${f.type==="gren"||f.type==="omtale"?'':'<button class="knap" data-handling="ret">✏️ Ret først</button>'}<button class="knap fare" data-handling="afvis">❌ Afvis</button>
+    <div class="raekke"><button class="knap prim" data-handling="godkend">✅ ${f.type==="gren"?"Tilføj hele grenen":"Godkend"}</button>${f.type==="gren"||f.type==="omtale"||f.type==="ft"?'':'<button class="knap" data-handling="ret">✏️ Ret først</button>'}<button class="knap fare" data-handling="afvis">❌ Afvis</button>
       ${f.kilde.url?`<a class="knap" href="${hr(f.kilde.url)}" target="_blank" rel="noopener">🔗 Se på ${esc(f.kilde.navn)}</a>`:''}<button class="knap lille" data-handling="visPerson" data-pid="${f.til}">👤 ${esc((til.fornavn||"").split(" ")[0])}</button></div></div>`;
 }
+function husHtml(h){ if(!(h||[]).length) return "";
+  return `<table class="hus">${h.map(x=>`<tr class="${x.mig?'mig':x.kendt?'kendt':''}"><td><b>${esc(x.navn)}</b>${x.kendt?' ✓':''}<br><small>${esc([x.stilling,x.erhverv,x.foedested&&(/^(her|i) /i.test(x.foedested)?"født ":"født i ")+x.foedested].filter(Boolean).join(" · "))}</small></td><td>${esc(x.alder?(/^\d+$/.test(x.alder)?x.alder+" år":x.alder):x.foedt)}</td></tr>`).join("")}</table>`; }
 function grundeHtml(g){ return (g||[]).length?`<div class="grunde">${g.map(x=>x.startsWith("⚠")?`<span class="pas">${esc(x)}</span>`:`<span>✓ ${esc(x)}</span>`).join("")}</div>`:""; }
 function uddragHtml(t,p){ if(!t) return ""; const ord=navn(p).toLowerCase().split(/\s+/).filter(x=>x.length>1);
   return `<div class="uddrag">${esc(t).replace(/[\p{L}]+/gu,o=>ord.includes(o.toLowerCase())?`<mark>${o}</mark>`:o)}</div>`; }
@@ -686,13 +701,15 @@ function tidSiden(ts){ if(!ts) return ""; const s=Date.now()/1000-ts; if(s<90) r
 async function godkend(ids,afvis,rettet){
   try{ const j=await post("/godkend",{ids,afvis:!!afvis,rettet}); await opdater(true);
     if(!afvis){ const f=ids.length===1&&(T.forslag||[]).find(x=>x.id===ids[0]);
+      if(ids.length===1&&(j.resultat||[])[0]===null){ toast("Der står allerede en anden på den plads i træet. Ret det på personen, eller afvis forslaget.",5000); return j; }
       if(f&&f.type==="gren") toast(`${f.nye||0} nye personer i træet 🌳`+(f.stoppet?` · ${f.stoppet} sprunget over, fordi der stod en anden`:""),4500);
       else if(f&&f.type==="omtale") toast("Gemt som kilde på personen");
+      else if(f&&f.type==="ft") toast("Gemt 🌱 Familien i huset ligger nu under ✅ Godkend",4000);
       else toast(ids.length>1?ids.length+" forslag godkendt 🌱":"Godkendt 🌱 – søger efter flere slægtninge …"); } else toast("Afvist – det bliver ikke foreslået igen"); return j; }
   catch(e){ toast(e.message); } }
 
 // ======================================================================= UDFORSK
-let soegResultat=null, soegTil=null, soegTekst="", soegFelt={}, soeger=false, visFelter=false;
+let FT=null, soegResultat=null, soegTil=null, soegTekst="", soegFelt={}, soeger=false, visFelter=false;
 const FELTER=[["fornavn","Fornavn","fx Maren Kirstine"],["efternavn","Efternavn","fx Pedersdatter"],["foedt","Født","år eller dato"],["doed","Død","år eller dato"],["sted","Sted","sogn eller by"],["far","Fars navn",""],["mor","Mors navn",""]];
 function udfStatusHtml(){
   const u=UDF||{}; const ialt=Object.keys(P()).length, kører=u.koerer;
@@ -704,6 +721,11 @@ function udfStatusHtml(){
       <button class="knap prim" data-handling="udforskNu" ${kører||!ialt?'disabled':''}>🔎 Søg nu</button></div>
     ${ks.length?`<div class="kildechips">${ks.map(([k,x])=>`<span class="${x.fejl?'nej':x.opslag?'ok':''}">${esc((KN()[k]||{}).navn||k)}${x.fejl?' svarer ikke':' · '+x.opslag+' opslag'}</span>`).join("")}</div>`:''}`;
 }
+function ftKortHtml(){ const n=(FT&&FT.personer)||0, st=(FT&&FT.status)||{};
+  return `<div class="kort raekke" style="margin-top:18px;flex-wrap:nowrap;align-items:flex-start"><div style="font-size:26px">📜</div><div style="flex:1;min-width:0"><b>Folketællinger</b>
+    <div class="muted">${st.koerer?`Læser ind … ${tal(st.laest)} personer`:n?`${tal(n)} personer lagt ind. De bliver søgt igennem sammen med resten.`:'Hent din slægts sogne gratis hos Rigsarkivet, og læg dem ind. Så kan programmet finde hele husstande.'}</div>
+    <button class="knap lille ${n?'':'prim'}" data-handling="ft" style="margin-top:8px">${n?'📜 Se og tilføj flere':'📜 Kom i gang'}</button></div></div>`; }
+const tal=n=>String(n||0).replace(/\B(?=(\d{3})+(?!\d))/g,".");
 function opdaterUdfStatus(){ const e=$("udfStatus"); if(e){ e.innerHTML=udfStatusHtml(); bindHandlinger(e); } }
 function visUdforsk(){
   return `<div class="side"><h2>Søg overalt</h2>
@@ -713,6 +735,7 @@ function visUdforsk(){
     <div id="sFelter" class="kort ${visFelter?'':'hidden'}"><div class="to">${FELTER.map(([k,t,h])=>`<div><label class="felt">${t}</label><input data-sf="${k}" value="${esc(soegFelt[k]||"")}" placeholder="${h}"></div>`).join("")}</div>
       <div class="knapper"><button class="knap" data-handling="ryd">Ryd</button><button class="knap prim" data-handling="soeg">🔍 Søg overalt</button></div></div>
     <div id="sRes">${soegResultatHtml()}</div>
+    <div id="ftKort">${ftKortHtml()}</div>
     <h3>Programmet søger også selv</h3>
     <div class="kort"><div id="udfStatus">${udfStatusHtml()}</div>
     <p class="muted" style="margin:10px 0 0">Det går dit træ igennem fra dig og opad og søger efter hver afdød person, også med gamle stavemåder og -datter-navne. Fund lægges under ✅ Godkend. Levende personer søges der ikke efter.</p></div>
@@ -737,6 +760,8 @@ function soegResultatHtml(){
       ${grundeHtml(r.grunde)}
       <div class="raekke">${it?`<button class="knap lille" data-handling="visPerson" data-pid="${r.i_traeet}">✓ Er i dit træ</button>`:`<button class="knap lille prim" data-handling="tilfoejFund" data-i="${i}">➕ Tilføj</button>`}${alle.map(k=>`<a class="knap lille" href="${hr(k.url)}" target="_blank" rel="noopener">🔗 ${esc(k.navn)}</a>`).join("")}</div></div>`; }).join("")||'<p class="muted">Ingen personer fundet. Prøv med færre oplysninger, fx kun fornavn, efternavn og cirka fødselsår.</p>';
   if(vis.length<R.resultater.length) h+=`<button class="knap" data-handling="visAlleFund" style="width:100%;justify-content:center">Vis alle ${R.resultater.length}</button>`;
+  if((R.folketaellinger||[]).length) h+=`<h3>I folketællingerne <span class="muted">(${R.folketaellinger.length})</span></h3>`+R.folketaellinger.map((o,i)=>`<div class="fund"><div>${kildeMaerke(o.kilde)} <b>${esc(o.kilde.titel.replace("Folketælling ",""))}</b> <span class="maerke ${o.score>=85?'hoej':'score'}">${o.score} %</span></div>${husHtml(o.husstand)}${grundeHtml(o.grunde)}
+      <div class="raekke"><button class="knap lille prim" data-handling="tilfoejFt" data-i="${i}">📌 Gem på en person</button></div></div>`).join("");
   if((R.omtaler||[]).length) h+=`<h3>Nævnt i aviser og leksika <span class="muted">(${R.omtaler.length})</span></h3>`+R.omtaler.map((o,i)=>`<div class="fund"><div>${kildeMaerke(o.kilde)} <b>${esc(o.kilde.titel||"")}</b></div>${uddragHtml(o.uddrag,sp)}
       <div class="raekke"><button class="knap lille prim" data-handling="tilfoejOmtale" data-i="${i}">📌 Gem på en person</button><a class="knap lille" href="${hr(o.kilde.url)}" target="_blank" rel="noopener">🔗 Åbn</a></div></div>`).join("");
   h+=`<h3>Søg videre i arkiverne</h3><p class="muted">Det er her, kirkebøgerne og folketællingerne ligger. Programmet kan ikke selv slå op i dem, så tryk dig ind. Navnet er udfyldt eller kopieret.</p><div class="linkgitter">${kildeLinks(sp)}</div>`;
@@ -746,7 +771,7 @@ function kildeLinks(p){
   const fn=p?(p.fornavn||"").split(" ")[0]:"", en=p?(p.efternavn||""):"", a=p?(aar(p.foedt)||aar(p.doebt)):null, sted=p?((p.foedt||{}).sted||""):"";
   const enc=encodeURIComponent;
   const L=[
-    ["Link-Lives","Folketællinger, kirkebøger og 5 mio. livsforløb 1787–1923","https://link-lives.dk/soeg/",1],
+    ["Link-Lives","Folketællinger, kirkebøger og 5 mio. livsforløb 1787–1923","https://link-lives.dk/",1],
     ["FamilySearch","Kæmpe gratis database, mange danske kilder",p?`https://www.familysearch.org/search/record/results?q.givenName=${enc(fn)}&q.surname=${enc(en)}${a?`&q.birthLikeDate.from=${a-2}&q.birthLikeDate.to=${a+2}`:''}${sted?`&q.birthLikePlace=${enc(sted)}`:''}`:"https://www.familysearch.org/search/"],
     ["Danish Family Search","Folketællinger og kirkebøger",p?"https://www.danishfamilysearch.dk/search/":"https://www.danishfamilysearch.dk/",1],
     ["Arkivalieronline","Kirkebøger og folketællinger som billeder","https://arkivalieronline.rigsarkivet.dk/da/geo/geo-collection/5"],
@@ -800,6 +825,8 @@ function bindHandlinger(m){
     else if(h==="fraPerson") vaelgPerson("Hvem skal der søges efter?",soegPerson);
     else if(h==="visAlleFund"){ soegResultat.alle=true; tegnFund(); }
     else if(h==="tilfoejFund") tilfoejFund(soegResultat.resultater[+b.dataset.i]);
+    else if(h==="ft") aabnFt();
+    else if(h==="tilfoejFt") tilfoejFt(soegResultat.folketaellinger[+b.dataset.i]);
     else if(h==="tilfoejOmtale") tilfoejOmtale(soegResultat.omtaler[+b.dataset.i]);
   });
 }
@@ -824,6 +851,54 @@ function soegPerson(pid){ const p=P()[pid]; if(!p) return; const [far,mor]=farMo
   soegTekst=[navn(p),aar(p.foedt)?"f. "+aar(p.foedt):"",aar(p.doed)?"d. "+aar(p.doed):"",soegFelt.sted?"i "+soegFelt.sted:""].filter(Boolean).join(" ");
   soegResultat=null; lukPanel(); rute={navn:"udforsk"}; if(location.hash!=="#udforsk") history.pushState(null,"","#udforsk"); render(true); soeg(); }
 function soegOveralt(t){ soegTekst=t; soegFelt={}; soegTil=null; soegResultat=null; rute={navn:"udforsk"}; if(location.hash!=="#udforsk") history.pushState(null,"","#udforsk"); render(true); soeg(); }
+function tilfoejFt(o){ vaelgPerson("Hvem er "+navn(o.person)+" i dit træ?",async til=>{ try{ await post("/forslag",{til,type:"ft",fund:o}); await opdater(true);
+    const f=(T.forslag||[]).find(x=>x.status==="afventer"&&x.type==="ft"&&x.til===til&&x.kilde.id===o.kilde.id); if(f) await godkend([f.id]); else toast("Den er allerede gemt eller afvist før"); }catch(e){ toast(e.message); } },soegTil); }
+
+// ======================================================================= FOLKETÆLLINGER
+const FT_SIDE="https://folkifortiden.dk/download-grunddata/";
+async function hentFt(){ try{ const r=await api(API+"/folketaelling"); if(r.ok){ FT=await r.json(); const e=$("ftKort"); if(e){ e.innerHTML=ftKortHtml(); bindHandlinger(e); } } }catch(e){} return FT; }
+async function aabnFt(){ aabnDialog('<h2>📜 Folketællinger</h2><div class="status" style="padding:20px"><div class="spinner"></div> Henter …</div>'); await hentFt(); visFt(); }
+let ftT=null;
+function visFt(){
+  clearTimeout(ftT); if($("dialog").classList.contains("hidden")) return;
+  if(!FT){ $("dialogBoks").innerHTML='<button class="luk" id="dLuk">✕</button><p style="margin-top:30px">Kunne ikke hente fra Home Assistant.</p>'; $("dLuk").onclick=lukDialog; return; }
+  const st=FT.status||{};
+  const top=st.koerer?`<div class="kort status"><div class="spinner"></div><div><b>Læser filen ind …</b><div class="muted">${tal(st.laest)} personer indtil videre. Du må gerne lukke vinduet imens.</div></div></div>`
+    :st.fejl?`<div class="kort" style="border-color:#eac2b8;background:#fdf1ee;color:#8a2b1b">${esc(st.fejl)}</div>`
+    :st.faerdig?`<div class="kort" style="border-color:#b5dbc1;background:#eff9f2">✅ ${tal(st.faerdig.personer)} personer er lagt ind. Programmet søger nu efter dit træ i dem. Fund kommer under ✅ Godkend.</div>`:'';
+  $("dialogBoks").innerHTML=`<button class="luk" id="dLuk">✕</button><h2>📜 Folketællinger</h2>${top}
+    ${FT.hent.length?`<h3>Hent disse først</h3><p class="muted" style="margin-top:0">Her boede dine aner efter det, der står i træet.</p><div class="hentliste">${FT.hent.map(x=>`<div><b>${esc(x.sogn)}</b> ${x.aar.map(a=>`<i>${a}</i>`).join("")}<div class="muted">${esc(x.navne.join(", "))}${x.flere?` og ${x.flere} mere`:''}</div></div>`).join("")}</div>`
+      :`<p class="muted">Skriv fødselsår og fødested (sogn) på dine ældste aner, så står der her, hvilke sogne og år du skal hente.</p>`}
+    <h3>Sådan gør du</h3>
+    <ol style="margin:0;padding-left:20px;font-size:14.5px"><li>Åbn Folk i Fortiden hos Rigsarkivet.</li><li>Vælg folketælling og år, og vælg sognet eller hele amtet.</li><li>Sæt flueben ved <b>Alle</b> oplysninger.</li><li>Læs vilkårene, sæt flueben, og hent filen.</li><li>Kom tilbage hertil, og læg filen ind.</li></ol>
+    <div class="raekke" style="margin-top:12px"><a class="knap" href="${FT_SIDE}" target="_blank" rel="noopener">🌐 Åbn Folk i Fortiden</a><button class="knap prim" id="ftVaelg" ${st.koerer?'disabled':''}>📥 Læg filen ind</button></div>
+    <p class="muted" style="margin-top:10px">Rigsarkivets vilkår: kun til privat brug, undervisning og forskning. Del ikke filerne med andre.</p>
+    <h3>Lagt ind</h3>${FT.filer.length?FT.filer.map(f=>`<div class="raekke" style="justify-content:space-between;flex-wrap:nowrap;margin:6px 0"><div style="min-width:0"><b>${f.aar}</b> · ${esc(f.omraade||f.navn)}<div class="muted">${tal(f.antal)} personer</div></div><button class="knap lille fare" data-ftslet="${f.id}">🗑</button></div>`).join("")+`<p class="muted">Fylder ${FT.mb<1?"under 1":String(Math.round(FT.mb))} MB i Home Assistant og kommer med i backuppen.</p>`:'<p class="muted">Ingen endnu.</p>'}`;
+  $("dLuk").onclick=lukDialog; $("ftVaelg").onclick=ftVaelg;
+  $("dialogBoks").querySelectorAll("[data-ftslet]").forEach(b=>b.onclick=async()=>{ if(!confirm("Fjern denne folketælling? Det, du har godkendt, bliver i træet.")) return; b.disabled=true; try{ await post("/folketaelling",{slet:+b.dataset.ftslet}); await hentFt(); visFt(); }catch(e){ toast(e.message); } });
+  if(st.koerer) ftT=setTimeout(async()=>{ await hentFt(); visFt(); if(FT&&!FT.status.koerer) setTimeout(()=>opdater(true),4000); },1500);
+}
+function ftVaelg(){ const i=document.createElement("input"); i.type="file"; i.accept=".csv,.txt,.tsv,.zip,text/csv,text/plain,application/zip";
+  i.onchange=async()=>{ const f=i.files[0]; if(!f) return;
+    aabnDialog(`<h2>📜 Folketællinger</h2><div class="status" style="padding:20px"><div class="spinner"></div><div><b>Lægger filen op …</b><div class="muted">${esc(f.name)} · ${Math.max(1,Math.round(f.size/1e6))} MB</div></div></div>`);
+    try{ const r=await api(API+"/folketaelling/fil?navn="+encodeURIComponent(f.name),{method:"POST",body:f,ms:1800000}); const j=await r.json(); if(!r.ok) throw new Error(j.message||"Fejl "+r.status); visFtTjek(j); }
+    catch(e){ toast(e.name==="AbortError"?"Det tog for lang tid. Prøv igen på hjemmenettet.":e.message,6000); await hentFt(); visFt(); } };
+  i.click(); }
+function visFtTjek(v){
+  const eks=i=>v.eksempler.map(e=>e[i]).filter(Boolean).slice(0,2).join(" / ");
+  aabnDialog(`<h2 style="font-size:20px;margin-right:30px">Ser det rigtigt ud?</h2><p class="muted">${esc(v.navn)}${v.filer>1?` · ${v.filer} filer`:''}. Programmet har selv gættet, hvad kolonnerne er. Ret, hvis noget er forkert.</p>
+    <div class="kolv"><b>Folketælling (år)</b><input id="ftAar" inputmode="numeric" value="${v.aar||""}" placeholder="fx 1845">
+    ${v.felter.map(([k,t])=>`<span>${esc(t)}</span><select data-ftk="${k}"><option value="-1">— findes ikke —</option>${v.kolonner.map((c,i)=>`<option value="${i}" ${v.kort[k]===i?"selected":""}>${esc(c||"kolonne "+(i+1))}</option>`).join("")}</select><small data-ftx="${k}">${v.kort[k]!=null?esc(eks(v.kort[k])):""}</small>`).join("")}</div>
+    <div class="knapper"><button class="knap" id="ftAnn">Annullér</button><button class="knap prim" id="ftOk">📥 Læg ind</button></div>`);
+  const B=$("dialogBoks");
+  B.querySelectorAll("[data-ftk]").forEach(x=>x.onchange=()=>{ B.querySelector(`[data-ftx="${x.dataset.ftk}"]`).textContent=+x.value>=0?eks(+x.value):""; });
+  $("ftAnn").onclick=aabnFt;
+  $("ftOk").onclick=async()=>{ const kort=Object.assign({},v.kort); B.querySelectorAll("[data-ftk]").forEach(x=>{ if(+x.value>=0) kort[x.dataset.ftk]=+x.value; else delete kort[x.dataset.ftk]; });
+    if(kort.navn==null&&kort.fornavn==null){ toast("Vælg kolonnen med navne"); return; }
+    if(kort.alder==null&&kort.foedt==null){ toast("Vælg kolonnen med alder eller fødselsår"); return; }
+    if(!/^1[789]\d\d$/.test($("ftAar").value.trim())){ toast("Skriv hvilket år folketællingen er fra"); return; }
+    $("ftOk").disabled=true; try{ await post("/folketaelling",{kode:v.kode,kort,aar:$("ftAar").value.trim()}); await hentFt(); visFt(); }catch(e){ $("ftOk").disabled=false; toast(e.message); } };
+}
 function tilfoejOmtale(o){ vaelgPerson("Hvem handler det om?",async til=>{ try{ await post("/forslag",{til,type:"omtale",person:{},kilde:o.kilde,score:o.score,uddrag:o.uddrag}); await opdater(true);
     const f=(T.forslag||[]).find(x=>x.status==="afventer"&&x.type==="omtale"&&x.til===til&&x.kilde.id===o.kilde.id); if(f) await godkend([f.id]); else toast("Den er allerede gemt eller afvist før"); }catch(e){ toast(e.message); } },soegTil); }
 function tilfoejFund(r){
@@ -989,7 +1064,7 @@ function visIndst(fane){
     ind=`<label class="tjek"><input type="checkbox" id="iAuto" ${I.auto!==false?"checked":""}> Søg automatisk hver 6. time</label>
       <label class="tjek"><input type="checkbox" id="iDoede" ${I.kun_doede!==false?"checked":""}> Søg kun efter afdøde (anbefalet – beskytter levende familie)</label>
       <h3>Kilder</h3>
-      ${Object.entries(KN()).map(([k,x])=>{ const st=((INDST.kildetjek||{}).kilder||{})[k]; return `<label class="tjek"><input type="checkbox" data-kilde="${k}" ${(I.kilder||{})[k]!==false?"checked":""}> <span><b>${esc(x.navn)}</b> <span class="muted">– ${esc(x.tekst)}</span>${st?(st.ok?' <span class="maerke hoej">svarer</span>':` <span class="maerke" style="background:#fbe3dd;color:#8a2b1b">${esc(st.fejl)}</span>`):''}</span></label>`; }).join("")}
+      ${Object.entries(KN()).map(([k,x])=>{ const st=((INDST.kildetjek||{}).kilder||{})[k]; if(k==="folketaelling"&&FT) x=Object.assign({},x,{tekst:FT.personer?tal(FT.personer)+" personer, du har lagt ind":"ingen lagt ind endnu (🔎 Udforsk → 📜 Folketællinger)"}); return `<label class="tjek"><input type="checkbox" data-kilde="${k}" ${(I.kilder||{})[k]!==false?"checked":""}> <span><b>${esc(x.navn)}</b> <span class="muted">– ${esc(x.tekst)}</span>${st?(st.ok?' <span class="maerke hoej">svarer</span>':` <span class="maerke" style="background:#fbe3dd;color:#8a2b1b">${esc(st.fejl)}</span>`):''}</span></label>`; }).join("")}
       <div class="raekke"><button class="knap lille" id="iTjek">📡 Tjek om kilderne svarer</button>${(INDST.kildetjek||{}).tid?`<span class="muted">Sidst tjekket ${tidSiden(INDST.kildetjek.tid)}</span>`:''}</div>
       <h3>Hvor sikker skal et fund være?</h3>
       <div class="raekke"><input type="range" id="iScore" min="40" max="90" step="5" value="${I.min_score||60}" style="flex:1;accent-color:var(--skov2)"><b id="iScoreT">${I.min_score||60} %</b></div>
@@ -1005,6 +1080,7 @@ function visIndst(fane){
       <p><b>2. Programmet udforsker selv.</b> For hver afdød person søger det på ${esc(kildeOrd())}, også med gamle stavemåder. Finder det noget, kommer det under ✅ Godkend, og du får besked på telefonen.</p>
       <p><b>3. Du godkender.</b> Når du godkender, at en person er den samme, henter programmet forældre, ægtefæller og børn derfra som nye forslag. Kender WikiTree flere generationer, kan du tilføje hele grenen på én gang. Intet kommer ind uden din godkendelse, og afviste forslag kommer ikke igen.</p>
       <p><b>4. Søg overalt.</b> Under 🔎 Udforsk kan du skrive fx »Jens Hansen f. 1850 i Vildbjerg« og spørge alle kilder på én gang. Derfra kan du gå videre til Link-Lives, FamilySearch, Danish Family Search, Arkivalieronline m.fl.</p>
+      <p><b>5. Læg folketællinger ind.</b> Hent dine sogne hos Rigsarkivet, og læg filerne ind under 🔎 Udforsk → 📜 Folketællinger. Så finder programmet dine aner med hele husstanden.</p>
       <p><b>Del med familien:</b> Alle med en Home Assistant-bruger kan åbne <a href="${del}">${esc(del)}</a> og hjælpe med at godkende. På iPhone: åbn adressen i Safari → Del → Føj til hjemmeskærm.</p>
       <p class="muted">Version ${esc(INDST.version)} · logget ind som ${esc(INDST.mig.navn)}</p></div>`;
   }
@@ -1057,7 +1133,7 @@ rute=parse();
   render(true);
   await handleLoginReturn();
   await opdater(true);
-  hentIndst();
+  hentIndst(); hentFt();
   window.addEventListener("online",()=>opdater());
   document.addEventListener("visibilitychange",()=>{ if(!document.hidden) opdater(); });
 })();

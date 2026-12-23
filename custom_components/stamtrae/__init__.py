@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import re
+import secrets
 import time
 from datetime import timedelta
 from pathlib import Path
@@ -28,8 +29,9 @@ from homeassistant.helpers.event import async_call_later, async_track_time_inter
 from . import gedcom
 from .const import APP_URL, DOMAIN, PANEL_URL_PATH, STORAGE_DIR, UDFORSK_HVER_TIME, USER_AGENT, VERSION
 from .data import Trae, nyt_id
+from .folketaelling import FilFejl, Folketaellinger, hent_disse
 from .hjaelp import norm_dato, tolk_soegning
-from .kilder import KILDER, Udforsker, soeg_alt, tjek_kilder
+from .kilder import KILDER, Udforsker, ft_forslag, soeg_alt, tjek_kilder
 from .tjenester import registrer
 
 _LOGGER = logging.getLogger(__name__)
@@ -44,7 +46,10 @@ class App:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.trae = Trae(hass.config.path(STORAGE_DIR))
-        self.udf = Udforsker(self.trae)
+        self.ft = Folketaellinger(hass.config.path(STORAGE_DIR))
+        self.ft_status: dict = {"koerer": False, "laest": 0, "fejl": "", "faerdig": None}
+        self.ft_fil: dict = {}  # den fil der er lagt op og venter på at blive læst ind
+        self.udf = Udforsker(self.trae, self.ft)
         self.laas = asyncio.Lock()
         self._venter_udforsk = None
         self.kildetjek: dict = {}
@@ -61,6 +66,28 @@ class App:
         k = await tjek_kilder(async_get_clientsession(self.hass))
         self.kildetjek = {"tid": int(time.time()), "kilder": k}
         return self.kildetjek
+
+    async def ft_importer(self, kort: dict | None, aarstal: int | None) -> None:
+        """Læs den oplagte folketælling ind i baggrunden, og søg så hele træet igennem i den."""
+        fil, self.ft_fil = self.ft_fil, {}
+        self.ft_status = {"koerer": True, "laest": 0, "fejl": "", "faerdig": None}
+
+        def frem(n: int) -> None:
+            self.ft_status["laest"] = n
+        try:
+            r = await self.hass.async_add_executor_job(self.ft.importer, fil["sti"], fil["navn"], kort, aarstal, frem)
+            self.ft_status["faerdig"] = r
+            for t in self.trae.tjek.values():
+                t.pop("folketaelling", None)
+            self.udforsk_snart(None, 1)
+        except FilFejl as e:
+            self.ft_status["fejl"] = str(e)
+        except Exception as e:  # noqa: BLE001
+            _LOGGER.exception("Stamtræ: kunne ikke læse folketællingen")
+            self.ft_status["fejl"] = f"Filen kunne ikke læses ({type(e).__name__})"
+        finally:
+            self.ft_status["koerer"] = False
+            await self.hass.async_add_executor_job(lambda: fil["sti"].unlink(missing_ok=True))
 
     async def udforsk(self, kun: str | None = None) -> None:
         if not self.trae.personer:
@@ -95,7 +122,7 @@ class App:
         def navn(f: dict) -> str:
             p = f["person"] if f["person"].get("fornavn") or f["person"].get("efternavn") else self.trae.personer.get(f.get("til"), {})
             n = f"{p.get('fornavn', '')} {p.get('efternavn', '')}".strip()
-            return {"gren": f"en hel gren til {n}", "omtale": f"en omtale af {n}"}.get(f.get("type"), n)
+            return {"gren": f"en hel gren til {n}", "omtale": f"en omtale af {n}", "ft": f"{n} i en folketælling"}.get(f.get("type"), n)
         navne = ", ".join(sorted({navn(f) for f in nye})[:4])
         besked = f"{len(nye)} nye fund – fx {navne}. {alle} venter i alt på godkendelse."
         for t in tjenester:
@@ -286,6 +313,14 @@ class NytForslagView(_View):
     async def post(self, request: web.Request) -> web.Response:
         d = await _json(request)
         t = self.app.trae
+        if d.get("til") in t.personer and d.get("type") == "ft" and isinstance(d.get("fund"), dict) and isinstance(d["fund"].get("kilde"), dict):
+            f = d["fund"]
+            fs = ft_forslag(d["til"], {"person": f.get("person") or {}, "kilde": f["kilde"], "score": int(f.get("score") or 0), "grunde": ["valgt i en søgning af " + _bruger(request)],
+                                       "husstand": [h for h in f.get("husstand") or [] if isinstance(h, dict)][:24], "aar": f.get("aar"), "sogn": str(f.get("sogn") or "")})
+            async with self.app.laas:
+                ny = t.tilfoej_forslag(fs)
+                await self.app.gem()
+            return self.json({"ok": True, "ny": ny, "ver": t.ver})
         if d.get("til") not in t.personer or d.get("type") not in ("match", "slaegtning", "omtale") or not isinstance(d.get("kilde"), dict):
             return self.json_message("Forkerte oplysninger", 400)
         async with self.app.laas:
@@ -336,7 +371,7 @@ class SoegView(_View):
         if d.get("kun_tolk"):
             return self.json({"tolket": f})
         til = [k for k in KILDER if (t.indst.get("kilder") or {}).get(k, True)]
-        res = await soeg_alt(async_get_clientsession(self.app.hass), besk, til)
+        res = await soeg_alt(async_get_clientsession(self.app.hass), besk, til, self.app.ft, t.familie(pid) if pid in t.personer else None)
         for x in res["resultater"]:
             x["i_traeet"] = next((p for k in [x["kilde"], *x.get("ogsaa", [])] if (p := t.find_ekstern(k["navn"].lower(), k["id"]))), None)
         return self.json({**res, "tolket": f})
@@ -348,6 +383,67 @@ class KildetjekView(_View):
 
     async def post(self, request: web.Request) -> web.Response:
         return self.json(await self.app.tjek())
+
+
+class FolketaellingView(_View):
+    """Folketællinger: GET viser dem der er lagt ind, POST læser den oplagte fil ind eller sletter en."""
+
+    url = "/api/stamtrae/folketaelling"
+    name = "api:stamtrae:folketaelling"
+
+    async def get(self, request: web.Request) -> web.Response:
+        a = self.app
+        filer = await a.hass.async_add_executor_job(a.ft.filer)
+        return self.json({"filer": filer, "mb": round(await a.hass.async_add_executor_job(a.ft.stoerrelse) / 1e6, 1), "status": a.ft_status,
+                          "hent": hent_disse(a.trae, filer), "personer": a.ft.antal})
+
+    async def post(self, request: web.Request) -> web.Response:
+        d, a = await _json(request), self.app
+        if a.ft_status["koerer"]:
+            return self.json_message("Der bliver allerede læst en folketælling ind", 409)
+        if d.get("slet"):
+            await a.hass.async_add_executor_job(a.ft.slet, int(d["slet"]))
+            return self.json({"ok": True})
+        if not a.ft_fil or d.get("kode") != a.ft_fil.get("kode"):
+            return self.json_message("Vælg filen igen", 400)
+        kort = {str(k): int(v) for k, v in (d.get("kort") or {}).items() if isinstance(v, int) and v >= 0} or None
+        aarstal = int(d["aar"]) if str(d.get("aar") or "").isdigit() else None
+        a.ft_status["koerer"] = True
+        a.hass.async_create_background_task(a.ft_importer(kort, aarstal), "stamtrae_folketaelling")
+        return self.json({"ok": True})
+
+
+class FolketaellingFilView(_View):
+    """Læg en fil op. Den gemmes midlertidigt, og svaret viser, hvordan den bliver læst."""
+
+    url = "/api/stamtrae/folketaelling/fil"
+    name = "api:stamtrae:folketaelling_fil"
+
+    async def post(self, request: web.Request) -> web.Response:
+        a, hass = self.app, self.app.hass
+        if a.ft_status["koerer"]:
+            return self.json_message("Der bliver allerede læst en folketælling ind", 409)
+        navn = re.sub(r"[^\w .()-]", "", request.query.get("navn", ""))[:120] or "folketælling.csv"
+        sti = a.trae.mappe / "folketaelling-oplagt.tmp"
+        f = await hass.async_add_executor_job(sti.open, "wb")
+        ialt = 0
+        try:
+            async for bid in request.content.iter_chunked(1 << 20):
+                ialt += len(bid)
+                if ialt > 2_000_000_000:
+                    return self.json_message("Filen er for stor", 413)
+                await hass.async_add_executor_job(f.write, bid)
+        finally:
+            await hass.async_add_executor_job(f.close)
+        try:
+            v = await hass.async_add_executor_job(a.ft.forhaandsvis, sti, navn)
+        except FilFejl as e:
+            return self.json_message(str(e), 400)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Stamtræ: kunne ikke læse den oplagte fil")
+            return self.json_message("Filen kunne ikke læses. Er det en csv-fil?", 400)
+        a.ft_fil = {"sti": sti, "navn": navn, "kode": secrets.token_hex(6)}
+        return self.json({**v, "navn": navn, "kode": a.ft_fil["kode"], "mb": round(ialt / 1e6, 1)})
 
 
 class IndstillingerView(_View):
@@ -483,6 +579,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if app is None:
         app = App(hass)
         await hass.async_add_executor_job(app.trae.load)
+        await hass.async_add_executor_job(app.ft.load)
         if app.trae.indst.get("motor") != MOTOR:  # søgningen er blevet bedre: prøv alle personer igen
             app.trae.tjek = {}
             app.trae.indst["motor"] = MOTOR
@@ -490,7 +587,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         data["app"] = app
         await hass.http.async_register_static_paths([StaticPathConfig(APP_URL, str(WWW), False)])
         for view in (TraeView(app), PersonView(app), SletView(app), RelationView(app), GodkendView(app), NytForslagView(app),
-                     UdforskView(app), SoegView(app), KildetjekView(app), IndstillingerView(app), ImportView(app), EksportView(app), GendanView(app),
+                     UdforskView(app), SoegView(app), KildetjekView(app), FolketaellingView(app), FolketaellingFilView(app), IndstillingerView(app), ImportView(app), EksportView(app), GendanView(app),
                      FotoView(app), AppRedirectView()):
             hass.http.register_view(view)
         registrer(hass, app)

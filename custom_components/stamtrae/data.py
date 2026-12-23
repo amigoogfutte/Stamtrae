@@ -13,7 +13,8 @@ import time
 from datetime import date
 from pathlib import Path
 
-from .hjaelp import aar, norm_dato, score_match
+from .folketaelling import KILDE as FT_KILDE, slaegt_i_husstanden, til_person
+from .hjaelp import aar, navn_lighed, norm_dato, score_match
 
 PERSON_FELTER = ("fornavn", "efternavn", "koen", "foedt", "doed", "doebt", "begravet", "erhverv", "noter", "lever", "kilder", "eksterne", "foto")
 HAENDELSE = ("foedt", "doed", "doebt", "begravet")
@@ -270,6 +271,29 @@ class Trae:
                 "skoen": None if aar(foedt.get("dato")) else self.skoennet_aar(pid), "erhverv": p.get("erhverv", ""),
                 "steder": [x for x in dict.fromkeys((p.get(k) or {}).get("sted", "") for k in HAENDELSE) if x]}
 
+    def familie(self, pid: str) -> list[dict]:
+        """Den nærmeste familie med navn, fødselsår og rolle – bruges til at genkende en husstand."""
+        ud = []
+        far, mor = self.far_mor(pid)
+        soeskende = [x for f in self.familier_som_barn(pid) for x in f.get("boern", []) if x != pid]
+        for x, rolle in [*((y, {"M": "manden", "K": "hustruen"}.get(self.personer.get(y, {}).get("koen"), "ægtefællen")) for y in self.partnere(pid)), (far, "faderen"), (mor, "moderen"),
+                         *((y, "barnet") for y in self.boern(pid)), *((y, "søskende") for y in soeskende)]:
+            p = self.personer.get(x or "")
+            if p and p.get("fornavn"):
+                ud.append({"fornavn": p["fornavn"], "efternavn": p.get("efternavn", ""), "foedt": (p.get("foedt") or p.get("doebt") or {}).get("dato", ""), "rolle": rolle})
+        return ud
+
+    def _ligner(self, pid: str, person: dict) -> bool:
+        """Er det efter alt at dømme den samme? (til personer der allerede står på den rigtige plads i familien)"""
+        q = self.personer.get(pid, {})
+        a, b = aar((q.get("foedt") or q.get("doebt") or {}).get("dato")), aar((person.get("foedt") or {}).get("dato"))
+        return navn_lighed(q.get("fornavn", ""), person.get("fornavn", "")) >= 0.75 and (a is None or b is None or abs(a - b) <= 6)
+
+    def paa_pladsen(self, pid: str, rolle: str) -> list[str]:
+        """Dem der allerede står som far/mor/partner/barn til personen."""
+        far, mor = self.far_mor(pid)
+        return {"far": [far] if far else [], "mor": [mor] if mor else [], "foraelder": self.foraeldre(pid), "partner": self.partnere(pid), "barn": self.boern(pid)}.get(rolle, [])
+
     def find_ekstern(self, kilde: str, eid: str) -> str | None:
         for pid, p in self.personer.items():
             if (p.get("eksterne") or {}).get(kilde) == eid:
@@ -451,13 +475,16 @@ class Trae:
         if rettet:
             data.update(rettet)
         kilde = fs["kilde"]
-        k_link = {"navn": kilde["navn"] + (" – " + kilde["titel"] if kilde.get("titel") else ""), "url": kilde.get("url", "")}
+        k_link = {"navn": kilde["titel"] if kilde["navn"] == FT_KILDE and kilde.get("titel") else kilde["navn"] + (" – " + kilde["titel"] if kilde.get("titel") else ""), "url": kilde.get("url", "")}
         if fs["type"] == "omtale":
             pid = fs["til"]
             p = self.personer[pid]
             if k_link["url"] and k_link not in p.setdefault("kilder", []):
                 p["kilder"].append(k_link)
             self.log_tilfoej(af, f"Tilføjede en omtale fra {kilde['navn']} til {p.get('fornavn','')} {p.get('efternavn','')}")
+        elif fs["type"] == "ft":
+            pid = fs["til"]
+            self._godkend_ft(fs, data, af)
         elif fs["type"] == "match":
             pid = fs["til"]
             p = self.personer[pid]
@@ -466,8 +493,16 @@ class Trae:
         else:
             eid = (data.get("eksterne") or {}).get(kilde["navn"].lower())
             pid = self.find_ekstern(kilde["navn"].lower(), eid) if eid else None
+            gem_kilde = [k_link] if k_link["url"] or kilde["navn"] == FT_KILDE else []
             if pid is None:
-                data["kilder"] = [k_link] if k_link["url"] else []
+                staar = self.paa_pladsen(fs["til"], fs["rolle"])
+                pid = next((x for x in staar if self._ligner(x, data)), None)
+                if pid:  # er kommet ind fra en anden kilde i mellemtiden: samme person, så flet
+                    self._flet(pid, data, gem_kilde[0] if gem_kilde else {})
+                elif staar and fs["rolle"] in ("far", "mor"):
+                    return None  # der står en anden – det må brugeren afgøre
+            if pid is None:
+                data["kilder"] = gem_kilde
                 pid = self.ny_person(data, af)
             anden = None
             if fs["rolle"] == "barn" and fs.get("anden_foraelder"):
@@ -508,8 +543,29 @@ class Trae:
                 continue
             elif not p.get(k) and v not in (None, "", {}, []):
                 p[k] = v
-        if k_link.get("url") and k_link not in p.setdefault("kilder", []):
+        if (k_link.get("url") or k_link.get("navn", "").startswith(FT_KILDE)) and k_link not in p.setdefault("kilder", []):
             p["kilder"].append(k_link)
+
+    def _godkend_ft(self, fs: dict, data: dict, af: str) -> None:
+        """Personen er fundet i en folketælling: gem den som kilde, udfyld det tomme, og foreslå resten af husstanden."""
+        pid, hus = fs["til"], fs.get("husstand") or []
+        p, titel = self.personer[pid], fs["kilde"].get("titel", FT_KILDE)
+        mig = next((h for h in hus if h.get("mig")), {})
+        om = ", ".join(x for x in (f"{mig['alder']} år" if str(mig.get("alder", "")).isdigit() else mig.get("alder", ""), mig.get("civil", ""), mig.get("stilling", ""), mig.get("erhverv", "")) if x)
+        self._flet(pid, {k: v for k, v in data.items() if k in ("foedt", "erhverv", "koen")}, {"navn": f"{titel}" + (f" – {om}" if om else ""), "url": ""})
+        if data.get("foedt", {}).get("sted") and p.get("foedt") and not p["foedt"].get("sted"):
+            p["foedt"]["sted"] = data["foedt"]["sted"]
+        for i, (rolle, h, hvorfor) in enumerate(slaegt_i_husstanden(hus)):
+            ny = til_person(h, rolle, fs.get("sogn", ""))
+            staar = self.paa_pladsen(pid, rolle)
+            if any(self._ligner(x, ny) for x in staar) or (rolle in ("far", "mor") and staar):
+                continue
+            if any(g["status"] == "afventer" and g["type"] == "slaegtning" and g["til"] == pid and g.get("rolle") == rolle
+                   and navn_lighed(g["person"].get("fornavn", ""), ny["fornavn"]) >= 0.75 for g in self.forslag.values()):
+                continue
+            self.tilfoej_forslag({"type": "slaegtning", "til": pid, "rolle": rolle, "person": ny, "kilde": {"navn": FT_KILDE, "id": f"{fs['kilde']['id']}-{i}", "url": "", "titel": titel},
+                                  "score": 75 if hvorfor.startswith("⚠") else 85, "grunde": ["samme husstand", hvorfor]})
+        self.log_tilfoej(af, f"Fandt {p.get('fornavn','')} {p.get('efternavn','')} i {titel.replace(FT_KILDE, 'folketællingen')}")
 
     def _godkend_gren(self, fs: dict, af: str) -> str:
         """Læg en hel gren (alle aner fundet ét sted) ind på én gang.

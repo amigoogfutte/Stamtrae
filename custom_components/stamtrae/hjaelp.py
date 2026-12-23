@@ -333,7 +333,7 @@ def score_match(mine: dict, deres: dict) -> tuple[int, list[str]]:
     ka, kb = mine.get("koen"), deres.get("koen")
     if ka and kb and ka != kb:
         return 0, ["køn passer ikke"]
-    beviser = 0  # noget ud over navnet der taler for
+    beviser = int(mine.get("_beviser") or 0)  # noget ud over navnet der taler for (fx familien i samme husstand)
 
     def aar_point(felt: str, tekst: str, dagen: str, maks: float) -> float:
         nonlocal beviser

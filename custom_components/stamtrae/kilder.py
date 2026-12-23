@@ -1,6 +1,7 @@
 """Udforsk slægtssider og arkiver.
 
 Personkilder (kan være samme person, og har slægt der kan hentes): WikiTree og Wikidata.
+Folketællinger som brugeren selv har lagt ind (se folketaelling.py).
 Omtaler (en tekst der nævner personen): gamle danske aviser (Mediestream), Wikipedia og Lex.
 
 For hver person i træet (kun afdøde) ledes der efter samme person. Et fund bliver et forslag ("er det samme person?").
@@ -14,6 +15,7 @@ import asyncio
 import html
 import logging
 import re
+import sqlite3
 import time
 from collections.abc import Awaitable, Callable
 from datetime import date
@@ -24,19 +26,21 @@ import aiohttp
 from .const import (AVISER_API, AVISER_SIDE, GENTJEK_DAGE, GREN_GENERATIONER, LEX_API, MAKS_OPSLAG_PR_KOERSEL, SLAEGT_GENTJEK_DAGE, USER_AGENT, WIKIDATA_API,
                     WIKIPEDIA_API, WIKITREE_API, WIKITREE_APP_ID)
 from .data import Trae
+from .folketaelling import Folketaellinger
 from .hjaelp import aar, almindeligt_navn, norm_dato, norm_navn, score_match, sted_ord, varianter
 
 _LOGGER = logging.getLogger(__name__)
 
 # De kilder programmet selv søger i. Rækkefølgen er også rækkefølgen i appen.
 KILDER = {
+    "folketaelling": {"navn": "Folketællinger", "slags": "lokal", "tekst": "dem du selv har lagt ind"},
     "wikitree": {"navn": "WikiTree", "slags": "person", "tekst": "gratis fællestræ, også med almindelige danske familier"},
     "wikidata": {"navn": "Wikidata", "slags": "person", "tekst": "kendte personer, adel, præster og kongehuse"},
     "aviser": {"navn": "Gamle aviser", "slags": "omtale", "tekst": "danske aviser, der er over 140 år gamle, fra Det Kgl. Bibliotek"},
     "wikipedia": {"navn": "Wikipedia", "slags": "omtale", "tekst": "omtaler på dansk Wikipedia"},
     "lex": {"navn": "Lex", "slags": "omtale", "tekst": "Danmarks Nationalleksikon og Dansk Biografisk Leksikon"},
 }
-FEJL = (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError, AttributeError)
+FEJL = (aiohttp.ClientError, asyncio.TimeoutError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error)
 
 WT_FELTER = "Id,Name,FirstName,MiddleName,LastNameAtBirth,LastNameCurrent,LastNameOther,RealName,Gender,BirthDate,DeathDate,BirthLocation,DeathLocation,Father,Mother,PhotoData,IsLiving,Privacy"
 
@@ -464,8 +468,9 @@ OMTALE_SOEG: dict[str, Callable[..., Awaitable[list[dict]]]] = {"aviser": aviser
 
 
 class Udforsker:
-    def __init__(self, trae: Trae) -> None:
+    def __init__(self, trae: Trae, ft: Folketaellinger | None = None) -> None:
         self.trae = trae
+        self.ft = ft
         self.koerer = False
         self.status: dict = {"koerer": False, "sidst": 0, "nye": 0, "opslag": 0, "fejl": "", "nu": "", "kilder": {}}
 
@@ -504,7 +509,7 @@ class Udforsker:
         min_score = int(t.indst.get("min_score") or 60)
         op = Opslag(session, mellemrum=3.0, maks_pause=65)  # i baggrunden er der god tid
         nye = 0
-        kst = {k: {"opslag": 0, "nye": 0, "fejl": "", "i_traek": 0} for k in KILDER if til.get(k, True)}
+        kst = {k: {"opslag": 0, "nye": 0, "fejl": "", "i_traek": 0} for k in KILDER if til.get(k, True) and (k != "folketaelling" or (self.ft and self.ft.antal))}
         self.status.update({"koerer": True, "nye": 0, "fejl": "", "opslag": 0, "kilder": kst, "personer": 0})
         try:
             for pid in ([kun] if kun else self._raekkefoelge()):
@@ -564,6 +569,12 @@ class Udforsker:
             nye = await self._wt_match(op, pid, besk, min_score)
         elif kilde == "wikidata":
             nye = await self._wd_match(op, pid, besk, min_score)
+        elif kilde == "folketaelling":
+            op.pr_side[kilde] = op.pr_side.get(kilde, 0) + 1
+            nye = 0
+            for f in await asyncio.to_thread(self.ft.soeg, besk, t.familie(pid), 10, 1, min_score):
+                if pid in t.personer:
+                    nye += int(t.tilfoej_forslag(ft_forslag(pid, f)))
         else:
             nye = 0
             for f in await OMTALE_SOEG[kilde](op, besk):
@@ -685,6 +696,12 @@ class Udforsker:
         return nye
 
 
+def ft_forslag(pid: str, f: dict) -> dict:
+    """Et fund i en folketælling som forslag til godkendelse."""
+    return {"type": "ft", "til": pid, "rolle": "", "person": f["person"], "kilde": f["kilde"], "score": f["score"], "grunde": f["grunde"], "husstand": f["husstand"],
+            "aar": f["aar"], "sogn": f.get("sogn", "")}
+
+
 ROLLE = {"far": "far", "mor": "mor", "foraelder": "forælder", "partner": "ægtefælle", "barn": "barn"}
 
 
@@ -715,11 +732,12 @@ def _saml(fund: list[dict]) -> list[dict]:
     return ud
 
 
-async def soeg_alt(session: aiohttp.ClientSession, besk: dict, kilder: list[str] | None = None) -> dict:
+async def soeg_alt(session: aiohttp.ClientSession, besk: dict, kilder: list[str] | None = None, ft: Folketaellinger | None = None, familie: list[dict] | None = None) -> dict:
     """Søgning startet fra appen: alle kilder spørges samtidig. En side der er nede, stopper ikke de andre."""
     op = Opslag(session)
     personer: list[dict] = []
     omtaler: list[dict] = []
+    taellinger: list[dict] = []
     status: dict[str, dict] = {}
     har_foedt = bool(aar((besk.get("foedt") or {}).get("dato")))
 
@@ -748,6 +766,9 @@ async def soeg_alt(session: aiohttp.ClientSession, besk: dict, kilder: list[str]
                         if s >= (45 if har_foedt else 25):
                             fund.append({"person": d, "kilde": kl, "score": s, "grunde": g})
                     personer.extend(fund)
+                elif k == "folketaelling":
+                    fund = await asyncio.to_thread(ft.soeg, besk, familie, 12, 3, 45)
+                    taellinger.extend(fund)
                 else:
                     fund = await OMTALE_SOEG[k](op, besk)
                     omtaler.extend(fund)
@@ -758,9 +779,9 @@ async def soeg_alt(session: aiohttp.ClientSession, besk: dict, kilder: list[str]
                          "fejl": "svarede ikke i tide" if isinstance(e, asyncio.TimeoutError) else "kunne ikke nås lige nu"}
         status[k]["sek"] = round(time.monotonic() - t0, 1)
 
-    await asyncio.gather(*(en(k) for k in (kilder or KILDER) if k in KILDER))
+    await asyncio.gather(*(en(k) for k in (kilder or KILDER) if k in KILDER and (k != "folketaelling" or (ft and ft.antal))))
     omtaler.sort(key=lambda x: -x["score"])
-    return {"resultater": _saml(personer)[:40], "omtaler": omtaler[:12], "kilder": {k: status[k] for k in KILDER if k in status}}
+    return {"resultater": _saml(personer)[:40], "omtaler": omtaler[:12], "folketaellinger": taellinger, "kilder": {k: status[k] for k in KILDER if k in status}}
 
 
 def _en(besk: dict, d: dict) -> float:
@@ -772,7 +793,7 @@ async def tjek_kilder(session: aiohttp.ClientSession) -> dict:
     """Prøv hver kilde med kendte, historiske personer – så man kan se, om siderne svarer. Der sendes intet fra træet."""
     hca = {"fornavn": "Hans Christian", "efternavn": "Andersen", "koen": "M", "foedt": {"dato": "1805-04-02", "sted": "Odense"}, "doed": {"dato": "1875-08-04", "sted": "København"},
            "far": "", "mor": "", "andre": [], "skoen": None, "erhverv": "", "steder": ["Odense"]}
-    r = await soeg_alt(session, hca, [k for k in KILDER if k != "aviser"])
+    r = await soeg_alt(session, hca, [k for k in KILDER if k not in ("aviser", "folketaelling")])
     # i aviserne skrev de »H. C. Andersen«
     r["kilder"].update((await soeg_alt(session, {**hca, "fornavn": "H. C.", "steder": [], "tjek": True}, ["aviser"]))["kilder"])
     for k, st in r["kilder"].items():
