@@ -4,7 +4,7 @@ DOMAIN = "stamtrae"
 APP_URL = "/stamtrae-app"
 PANEL_URL_PATH = "stamtrae"
 STORAGE_DIR = "stamtrae"
-VERSION = "1.1.1"
+VERSION = "1.1.2"
 
 USER_AGENT = "Stamtrae-HomeAssistant/" + VERSION + " (https://github.com/amigoogfutte/Stamtrae) aiohttp"
 WIKITREE_API = "https://api.wikitree.com/api.php"
@@ -12,6 +12,7 @@ WIKITREE_APP_ID = "Stamtrae-HA"
 WIKIDATA_API = "https://www.wikidata.org/w/api.php"
 WIKIPEDIA_API = "https://da.wikipedia.org/w/api.php"
 AVISER_API = "https://labs.statsbiblioteket.dk/labsapi/api/aviser/export/fields"  # Det Kgl. Bibliotek, åbent API for aviser over 140 år
+AVISER_SIDE = "https://www2.statsbiblioteket.dk/mediestream/avis"
 LEX_API = "https://lex.dk/api/v1/search"
 
 # Hvor ofte der udforskes automatisk (timer), og hvor mange opslag pr. gang

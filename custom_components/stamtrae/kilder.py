@@ -17,10 +17,11 @@ import re
 import time
 from collections.abc import Awaitable, Callable
 from datetime import date
+from urllib.parse import quote
 
 import aiohttp
 
-from .const import (AVISER_API, GENTJEK_DAGE, GREN_GENERATIONER, LEX_API, MAKS_OPSLAG_PR_KOERSEL, SLAEGT_GENTJEK_DAGE, USER_AGENT, WIKIDATA_API,
+from .const import (AVISER_API, AVISER_SIDE, GENTJEK_DAGE, GREN_GENERATIONER, LEX_API, MAKS_OPSLAG_PR_KOERSEL, SLAEGT_GENTJEK_DAGE, USER_AGENT, WIKIDATA_API,
                     WIKIPEDIA_API, WIKITREE_API, WIKITREE_APP_ID)
 from .data import Trae
 from .hjaelp import aar, almindeligt_navn, norm_dato, norm_navn, score_match, sted_ord, varianter
@@ -343,7 +344,22 @@ def _livsspand(besk: dict) -> tuple[int, int] | None:
     return (f, d or f + 90) if f else None
 
 
-AVIS_FELTER = ("link", "recordID", "timestamp", "fulltext_org", "familyId", "lplace")
+AVIS_FELTER = ("link", "recordID", "pageUUID", "timestamp", "fulltext_org", "familyId", "lplace")
+
+
+def _avis_link(x: dict, navn: str) -> str:
+    """Adressen på selve avissiden i Mediestream, med navnet markeret."""
+    m = re.search(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", str(x.get("pageUUID") or ""))
+    if m:
+        return f"{AVISER_SIDE}/record/doms_aviser_page%3Auuid%3A{m[0]}/query/{quote(navn, safe='')}"
+    return str(x["link"]) if re.match(r"https?://", str(x.get("link") or "")) else AVISER_SIDE
+
+
+def _avis_navn(familie: str) -> str:
+    """fyensstiftstidende → Fyens Stiftstidende"""
+    n = re.sub(r"\d+", "", familie).strip()
+    m = re.fullmatch(r"(.{3,}?)(stiftstidende|amtstidende|amtsavis|adresseavis|folketidende|folkeblad|dagblad|tidende|avis|posten)", n)
+    return " ".join(d.capitalize() for d in (m.groups() if m else (n,))) or "Avis"
 
 
 async def aviser_soeg(op: Opslag, besk: dict, maks: int = 5) -> list[dict]:
@@ -373,19 +389,19 @@ async def aviser_soeg(op: Opslag, besk: dict, maks: int = 5) -> list[dict]:
         en = lambda k: (x.get(k)[0] if isinstance(x.get(k), list) and x.get(k) else x.get(k)) or ""  # noqa: E731
         tekst = " ".join(x["fulltext_org"]) if isinstance(x.get("fulltext_org"), list) else str(x.get("fulltext_org") or "")
         score, grunde, udsnit = _omtale(besk, _ren(tekst), 45)
-        if not score or not re.match(r"https?://", str(en("link"))):
+        if not score:
             continue
         dag = str(en("timestamp"))[:10]
         d = aar((besk.get("doed") or {}).get("dato"))
         if d and aar(dag) in (d, d + 1):
             score = min(88, score + 12)
             grunde.append("fra tiden omkring dødsfaldet")
-        avis = re.sub(r"\d+", "", str(en("familyId"))).strip().capitalize() or "Avis"
-        ud.append({"kilde": {"navn": KILDER["aviser"]["navn"], "id": str(en("recordID") or en("link")), "url": str(en("link")), "titel": f"{avis} {_dk_dato(dag)}"},
+        link = _avis_link(x, navn)
+        ud.append({"kilde": {"navn": KILDER["aviser"]["navn"], "id": str(en("recordID") or link), "url": link, "titel": f"{_avis_navn(str(en('familyId')))} {_dk_dato(dag)}"},
                    "uddrag": udsnit, "score": score, "grunde": grunde, "aar": aar(dag)})
-    if not ud and tjek:  # kun ved kildetjekket med H.C. Andersen: vis hvordan svaret ser ud, så fejlen kan findes
+    if tjek and (not ud or all(x["kilde"]["url"] == AVISER_SIDE for x in ud)):  # kun ved kildetjekket med H.C. Andersen: vis hvordan svaret ser ud, så fejlen kan findes
         foerste = svar[0] if svar else raa
-        _LOGGER.warning("Stamtræ: aviserne gav %s rækker, men ingen kunne bruges. Første: %s", len(svar),
+        _LOGGER.warning("Stamtræ: aviserne gav %s rækker, men de kunne ikke bruges helt. Første: %s", len(svar),
                         {k: str(v)[:80] for k, v in foerste.items()} if isinstance(foerste, dict) else repr(foerste)[:200])
     return _bedste(ud, maks)
 
