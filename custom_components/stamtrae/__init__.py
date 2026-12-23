@@ -30,6 +30,7 @@ from .const import APP_URL, DOMAIN, PANEL_URL_PATH, STORAGE_DIR, UDFORSK_HVER_TI
 from .data import Trae, nyt_id
 from .hjaelp import norm_dato, tolk_soegning
 from .kilder import KILDER, Udforsker, soeg_alt, tjek_kilder
+from .tjenester import registrer
 
 _LOGGER = logging.getLogger(__name__)
 WWW = Path(__file__).parent / "www"
@@ -492,6 +493,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                      UdforskView(app), SoegView(app), KildetjekView(app), IndstillingerView(app), ImportView(app), EksportView(app), GendanView(app),
                      FotoView(app), AppRedirectView()):
             hass.http.register_view(view)
+        registrer(hass, app)
 
     frontend.async_register_built_in_panel(
         hass, component_name="iframe", sidebar_title="Stamtræ", sidebar_icon="mdi:family-tree",

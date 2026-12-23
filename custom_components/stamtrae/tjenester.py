@@ -1,0 +1,91 @@
+"""Handlinger i Home Assistant, så personer kan slås op og lægges ind uden at åbne appen. Kun for administratorer.
+
+- stamtrae.hent:    hele træet i kort form (navne, årstal og bånd)
+- stamtrae.tilfoej: nye personer og bånd. Alt tjekkes først, og der gemmes en kopi af træet, så det kan fortrydes.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import voluptuous as vol
+
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
+from homeassistant.exceptions import ServiceValidationError, Unauthorized
+
+from .const import DOMAIN, VERSION
+from .data import ROLLE_TEKST
+
+if TYPE_CHECKING:
+    from . import App
+
+ROLLER = tuple(ROLLE_TEKST)
+BAAND = vol.Schema({vol.Required("til"): str, vol.Required("rolle"): vol.In(ROLLER), vol.Optional("anden"): str})
+TILFOEJ = vol.Schema({
+    vol.Optional("personer", default=list): [vol.Schema({
+        vol.Required("noegle"): str, vol.Required("data"): dict, vol.Optional("relation"): BAAND})],
+    # person `hvem` bliver far/mor/partner/barn af `til`
+    vol.Optional("relationer", default=list): [BAAND.extend({vol.Required("hvem"): str})],
+})
+
+
+def registrer(hass: HomeAssistant, app: App) -> None:
+    async def _bruger(call: ServiceCall) -> str:
+        if not call.context.user_id:
+            return "Home Assistant"
+        u = await hass.auth.async_get_user(call.context.user_id)
+        if u is None or not u.is_admin:
+            raise Unauthorized(context=call.context)
+        return u.name or ""
+
+    async def _hent(call: ServiceCall) -> dict:
+        await _bruger(call)
+        t = app.trae
+        ud = {}
+        for pid, p in t.personer.items():
+            far, mor = t.far_mor(pid)
+            d = {k: p[k] for k in ("fornavn", "efternavn", "koen", "foedt", "doed", "lever") if p.get(k) not in (None, "", {})}
+            d.update({k: v for k, v in (("far", far), ("mor", mor), ("partnere", t.partnere(pid)), ("boern", t.boern(pid)),
+                                        ("soeskende", t.soeskende(pid))) if v})
+            ud[pid] = d
+        return {"version": VERSION, "rod": t.indst.get("rod", ""), "ver": t.ver, "personer": ud}
+
+    async def _tilfoej(call: ServiceCall) -> dict:
+        af = await _bruger(call)
+        t = app.trae
+        nye, baand = call.data["personer"], call.data["relationer"]
+        if not nye and not baand:
+            raise ServiceValidationError("Der er ikke noget at tilføje")
+        async with app.laas:
+            # tjek alt, før noget ændres
+            kendt = set(t.personer)
+            for x in nye:
+                if x["noegle"] in kendt:
+                    raise ServiceValidationError(f"Nøglen {x['noegle']} er brugt i forvejen")
+                if not (str(x["data"].get("fornavn") or "").strip() or str(x["data"].get("efternavn") or "").strip()):
+                    raise ServiceValidationError(f"{x['noegle']} mangler et navn")
+                for r in (x.get("relation") or {}).get("til"), (x.get("relation") or {}).get("anden"):
+                    if r and r not in kendt:
+                        raise ServiceValidationError(f"Kender ikke {r}")
+                kendt.add(x["noegle"])
+            for b in baand:
+                for r in (b["hvem"], b["til"], b.get("anden")):
+                    if r and r not in kendt:
+                        raise ServiceValidationError(f"Kender ikke {r}")
+
+            kopi = await hass.async_add_executor_job(t.kopi, "foer-tilfoej")
+            ider: dict[str, str] = {}
+            slaa = lambda r: ider.get(r, r) if r else None  # noqa: E731
+            for x in nye:
+                pid = ider[x["noegle"]] = t.ny_person(x["data"], af)
+                if r := x.get("relation"):
+                    t.tilknyt(slaa(r["til"]), r["rolle"], pid, slaa(r.get("anden")))
+                p = t.personer[pid]
+                t.log_tilfoej(af, f"Oprettede {p.get('fornavn', '')} {p.get('efternavn', '')}".strip())
+            for b in baand:
+                t.tilknyt(slaa(b["til"]), b["rolle"], slaa(b["hvem"]), slaa(b.get("anden")))
+            await app.gem()
+        return {"ider": ider, "kopi": kopi, "ver": t.ver}
+
+    hass.services.async_register(DOMAIN, "hent", _hent, schema=vol.Schema({}), supports_response=SupportsResponse.ONLY)
+    hass.services.async_register(DOMAIN, "tilfoej", _tilfoej, schema=TILFOEJ, supports_response=SupportsResponse.OPTIONAL)

@@ -61,6 +61,13 @@ Datoer kan skrives som `2.3.1850`, `2. marts 1850`, `1850` eller `ca. 1850`.
 - **Eksportér**: Hent hele træet som `stamtrae.ged`.
 - Før hver import, og før en hel gren tilføjes, gemmes en kopi af træet, så du kan gendanne det.
 
+## Handlinger
+
+Til automationer og til hjælp udefra. Begge kræver en administrator.
+
+- `stamtrae.hent` giver alle personer i kort form med navne, årstal og bånd.
+- `stamtrae.tilfoej` lægger nye personer og bånd ind. Alt tjekkes først, og der gemmes en kopi af træet, som kan gendannes under ⚙️.
+
 ## Installation
 
 1. Markedsplads (HACS) → ⋮ → **Brugerdefinerede repositories** → tilføj `https://github.com/amigoogfutte/Stamtrae` som type **Integration**.

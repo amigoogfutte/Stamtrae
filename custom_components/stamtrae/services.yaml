@@ -1,0 +1,18 @@
+hent:
+  name: Hent træet
+  description: Giver alle personer i træet i kort form med navne, årstal og bånd. Kun for administratorer.
+tilfoej:
+  name: Tilføj personer
+  description: Lægger nye personer og bånd ind i træet. Der gemmes en kopi af træet først. Kun for administratorer.
+  fields:
+    personer:
+      name: Personer
+      description: "Liste med noegle (dit eget navn til personen), data (fornavn, efternavn, koen ...) og evt. relation (til, rolle, anden)."
+      example: '[{"noegle": "ny1", "data": {"fornavn": "Jens", "efternavn": "Hansen", "koen": "M"}, "relation": {"til": "0123456789", "rolle": "barn"}}]'
+      selector:
+        object:
+    relationer:
+      name: Bånd
+      description: "Liste med hvem, rolle og til: hvem bliver far, mor, foraelder, partner eller barn af til."
+      selector:
+        object:

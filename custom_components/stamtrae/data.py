@@ -189,6 +189,12 @@ class Trae:
             ud += [x for x in f.get("boern", []) if x not in ud]
         return ud
 
+    def soeskende(self, pid: str) -> list[str]:
+        ud: list[str] = []
+        for f in self.familier_som_barn(pid):
+            ud += [x for x in f.get("boern", []) if x != pid and x not in ud]
+        return ud
+
     def partnere(self, pid: str) -> list[str]:
         ud: list[str] = []
         for f in self.familier_som_partner(pid):
