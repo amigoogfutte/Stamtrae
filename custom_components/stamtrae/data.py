@@ -443,7 +443,7 @@ class Trae:
         for g in self.forslag.values():
             if self.forslag_noegle(g) == n:
                 if g["status"] == "afventer" and fs.get("score", 0) > g.get("score", 0):
-                    g.update({k: fs[k] for k in ("score", "grunde", "person") if k in fs})
+                    g.update({k: fs[k] for k in ("score", "grunde", "person", "familie") if k in fs})
                 return False
         fs = dict(fs)
         fs["id"] = nyt_id()

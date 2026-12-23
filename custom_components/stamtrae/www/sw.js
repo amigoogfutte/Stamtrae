@@ -1,5 +1,5 @@
 // Gemmer appen på enheden, så den åbner hurtigt og virker uden net.
-const CACHE = 'stamtrae-v7';
+const CACHE = 'stamtrae-v8';
 const FILES = ['./index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const SCOPE = new URL('./', self.location).pathname;
 

@@ -652,6 +652,9 @@ function visGodkend(){
   if(fs.length>60) html+=`<p class="muted" style="text-align:center">… og ${fs.length-60} mere. Godkend eller afvis nogle, så kommer resten frem.</p>`;
   return html+"</div>";
 }
+function famRaekke(titel,ids,deres){ deres=deres||[]; if(!ids.length&&!deres.length) return "";
+  const a=ids.map(x=>`${esc(navnId(x))}${aar(P()[x].foedt)?` <span class="muted">${aar(P()[x].foedt)}</span>`:''}`), b=deres.map(x=>`${x.ens?'<b>✓ ':''}${esc(x.navn)}${x.ens?'</b>':''}${x.foedt?` <span class="muted">${esc(x.foedt)}</span>`:''}`);
+  return `<tr><td>${titel}</td><td>${a.join("<br>")||'<span class="muted">—</span>'}</td><td class="${deres.some(x=>x.ens)?'ny':a.length&&b.length?'uenig':''}">${b.join("<br>")||'<span class="muted">—</span>'}</td></tr>`; }
 function feltRaekke(titel,a,b){ const ny=!a&&b, uenig=a&&b&&a!==b; return `<tr><td>${titel}</td><td>${esc(a)||'<span class="muted">—</span>'}</td><td class="${ny?'ny':uenig?'uenig':''}">${esc(b)||'<span class="muted">—</span>'}</td></tr>`; }
 function forslagKort(f){
   const til=P()[f.til]; if(!til) return "";
@@ -674,7 +677,8 @@ function forslagKort(f){
     titel=`Er <b>${esc(navn(til))}</b> ${aarTekst(til)?'('+esc(aarTekst(til))+')':''} den samme som denne person på ${esc(f.kilde.navn)}?`;
     indhold=`<table class="sammenlign"><tr><th></th><th>I dit træ</th><th>${esc(f.kilde.navn)}</th></tr>
       ${feltRaekke("Navn",navn(til),navn(p))}${feltRaekke("Født",haendTekst(til.foedt),haendTekst(p.foedt))}${feltRaekke("Død",haendTekst(til.doed),haendTekst(p.doed))}
-      ${p.erhverv||til.erhverv?feltRaekke("Erhverv",til.erhverv||"",p.erhverv||""):""}</table>
+      ${p.erhverv||til.erhverv?feltRaekke("Erhverv",til.erhverv||"",p.erhverv||""):""}
+      ${f.familie?famRaekke("Gift med",partnere(f.til),f.familie.partner)+famRaekke("Børn",boern(f.til),f.familie.barn)+famRaekke("Forældre",foraeldre(f.til),f.familie.foraelder):""}</table>
       <p class="muted" style="margin:4px 0">Godkender du, kobles personen til ${esc(f.kilde.navn)}. Tomme felter udfyldes (grønne), og så hentes forældre, ægtefæller og børn derfra som nye forslag.</p>`;
   } else {
     const rolle={far:"far",mor:"mor",foraelder:"forælder",partner:"ægtefælle",barn:"barn"}[f.rolle]||f.rolle;

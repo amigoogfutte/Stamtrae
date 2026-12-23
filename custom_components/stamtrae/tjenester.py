@@ -1,6 +1,6 @@
 """Handlinger i Home Assistant, så personer kan slås op og lægges ind uden at åbne appen. Kun for administratorer.
 
-- stamtrae.hent:    hele træet i kort form (navne, årstal, noter og bånd)
+- stamtrae.hent:    hele træet i kort form (navne, årstal, noter og bånd) og de forslag, der venter
 - stamtrae.afkobl:  fjern en forkert kobling til en kilde, og de personer der kom med den
 - stamtrae.tilfoej: nye personer, bånd og rettelser. Alt tjekkes først, og der gemmes en kopi af træet, så det kan fortrydes.
 """
@@ -53,7 +53,8 @@ def registrer(hass: HomeAssistant, app: App) -> None:
             d.update({k: v for k, v in (("far", far), ("mor", mor), ("partnere", t.partnere(pid)), ("boern", t.boern(pid)),
                                         ("soeskende", t.soeskende(pid))) if v})
             ud[pid] = d
-        return {"version": VERSION, "rod": t.indst.get("rod", ""), "ver": t.ver, "personer": ud}
+        venter = [{k: f[k] for k in ("id", "type", "til", "rolle", "person", "kilde", "score", "grunde", "familie") if f.get(k)} for f in t.afventer()]
+        return {"version": VERSION, "rod": t.indst.get("rod", ""), "ver": t.ver, "personer": ud, "forslag": venter}
 
     async def _tilfoej(call: ServiceCall) -> dict:
         af = await _bruger(call)

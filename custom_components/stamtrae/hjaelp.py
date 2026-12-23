@@ -259,6 +259,28 @@ def almindeligt_navn(fornavn: str, efternavn: str) -> bool:
     return len(dele) == 1 and kanon(dele[0]) in _ALMINDELIGE and patronym(efternavn) in _ALMINDELIGE
 
 
+_OGSAA_HYPPIGE = {kanon(x) for x in ("marie", "anna", "kristine", "kristian", "peter", "johan")}
+
+
+def genkend(m: dict, d: dict, rolle: str) -> int:
+    """Er et familiemedlem i træet det samme som et på en slægtsside? 0 = nej, 1 = kun et almindeligt navn går igen, 2 = ja, det tyder det på."""
+    faelles = {kanon(x) for x in (m.get("fornavn") or "").split()} & {kanon(x) for x in (d.get("fornavn") or "").split()}
+    if navn_lighed(m.get("fornavn", ""), d.get("fornavn", "")) < (0.75 if faelles else 0.85):  # Nielsine og Hansine er to forskellige
+        return 0
+    a, b = aar(m.get("foedt")), aar((d.get("foedt") or {}).get("dato"))
+    if a and b and abs(a - b) > 3:
+        return 0
+    sjaeldent_efternavn = False
+    if rolle != "barn" and m.get("efternavn") and d.get("efternavn"):
+        deres = [d["efternavn"], *(d.get("andre") or [])]
+        if max(navn_lighed(m["efternavn"], x) for x in deres) < 0.75:  # kvinder kan stå med både pige- og giftenavn, mænd kan ikke
+            return 1 if d.get("koen") == "K" else 0
+        sjaeldent_efternavn = any(navn_lighed(x, y) >= 0.85 for x in m["efternavn"].split() if patronym(x) not in _ALMINDELIGE for y in " ".join(deres).split())
+    if (a and b and abs(a - b) <= 1) or sjaeldent_efternavn:
+        return 2
+    return 2 if faelles - _ALMINDELIGE - _OGSAA_HYPPIGE else 1
+
+
 def varianter(besk: dict, maks: int = 4) -> list[tuple[str, str]]:
     """De (fornavn, efternavn)-par der er værd at søge på for en person. Det mest sandsynlige først."""
     fornavne = (besk.get("fornavn") or "").split()

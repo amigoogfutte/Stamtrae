@@ -56,7 +56,7 @@ Ved hver person og hver søgning er der knapper til **Link-Lives, FamilySearch, 
 
 Åbn personen, og tryk **✂️ Det er ikke den samme på WikiTree** (eller Wikidata). Så fjernes koblingen, fundet bliver ikke foreslået igen, og du kan slette de personer, der kom ind i træet på grund af den. Personer, du selv har lagt ind, eller som har andre kilder, noter eller foto, bliver aldrig foreslået slettet. Der gemmes en kopi af træet først.
 
-For at undgå det sammenlignes et fund på WikiTree med den familie, du kender. Er børnene nogle andre, falder sikkerheden, og kan alderen ikke passe (fx en mor på 9 år), står der en advarsel.
+For at undgå det sammenlignes et fund på WikiTree med den familie, du kender. Er børnene nogle andre, falder sikkerheden, og kan alderen ikke passe (fx en mor på 9 år), står der en advarsel. Et enkelt almindeligt fornavn, der går igen (fx barnet Rasmus), tæller næsten ikke. På kortet under ✅ Godkend står **ægtefælle, børn og forældre side om side** for dit træ og WikiTree, så du selv kan se, om det er den samme familie. Dem, der passer, har et ✓.
 
 ## Godkend
 

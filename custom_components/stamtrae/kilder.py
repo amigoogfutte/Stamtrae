@@ -28,7 +28,7 @@ from .const import (AVISER_API, AVISER_SIDE, GENTJEK_DAGE, GREN_GENERATIONER, LE
                     WIKIPEDIA_API, WIKITREE_API, WIKITREE_APP_ID)
 from .data import Trae
 from .folketaelling import Folketaellinger
-from .hjaelp import aar, alder_passer_ikke, almindeligt_navn, kilden_tvivler, navn_lighed, norm_dato, norm_navn, score_match, sted_ord, varianter
+from .hjaelp import aar, alder_passer_ikke, almindeligt_navn, genkend, kilden_tvivler, navn_lighed, norm_dato, norm_navn, score_match, sted_ord, varianter
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -533,6 +533,11 @@ class Udforsker:
         kst = {k: {"opslag": 0, "nye": 0, "fejl": "", "i_traek": 0} for k in KILDER if til.get(k, True) and (k != "folketaelling" or (self.ft and self.ft.antal))}
         self.status.update({"koerer": True, "nye": 0, "fejl": "", "opslag": 0, "kilder": kst, "personer": 0})
         try:
+            if til.get("wikitree", True):
+                try:
+                    await self._genvurder(op)
+                except FEJL as e:
+                    _LOGGER.info("Stamtræ: kunne ikke genvurdere gamle forslag nu (%s)", type(e).__name__)
             for pid in ([kun] if kun else self._raekkefoelge()):
                 if op.antal >= MAKS_OPSLAG_PR_KOERSEL:
                     break
@@ -606,14 +611,14 @@ class Udforsker:
         return nye
 
     # ---------------------------------------------------------------- match: er det samme person?
-    def _match_forslag(self, pid: str, kandidat: dict, kilde: dict, score: int, grunde: list, min_score: int) -> int:
+    def _match_forslag(self, pid: str, kandidat: dict, kilde: dict, score: int, grunde: list, min_score: int, familie: dict | None = None) -> int:
         if score < min_score or pid not in self.trae.personer:
             return 0
         # er kandidaten allerede en anden person i træet, så spring over
         if self.trae.find_ekstern(kilde["navn"].lower(), kilde["id"]):
             return 0
         return int(self.trae.tilfoej_forslag({"type": "match", "til": pid, "rolle": "", "person": kandidat, "kilde": kilde,
-                                              "score": score, "grunde": grunde}))
+                                              "score": score, "grunde": grunde, **({"familie": familie} if familie is not None else {})}))
 
     async def _wt_match(self, op: Opslag, pid: str, besk: dict, min_score: int) -> int:
         vurderet = []
@@ -621,18 +626,38 @@ class Udforsker:
             kand = wt_til_person(m)
             vurderet.append((*score_match(besk, kand), kand, m["Name"]))
         vurderet.sort(key=lambda x: -x[0])
-        familie, nye = self.trae.familie(pid), 0
-        for score, grunde, kand, navn in vurderet[:3]:
-            if score >= min_score and familie:  # er det også den samme familie?
-                plus, mere = familie_passer(familie, await wt_slaegt(op, navn))
-                score, grunde = max(0, min(99, score + plus)), mere + grunde
-            nye += self._match_forslag(pid, kand, wt_kilde(navn), score, grunde, min_score)
+        nye = 0
+        for score, grunde, kand, navn in vurderet[:5]:
+            kort = None
+            if score >= min(min_score, 50):  # er det også den samme familie?
+                score, grunde, kort = self._med_familie(pid, kand, await wt_slaegt(op, navn))
+            nye += self._match_forslag(pid, kand, wt_kilde(navn), score, grunde, min_score, kort)
         return nye
+
+    def _med_familie(self, pid: str, kand: dict, p: dict) -> tuple[int, list[str], dict]:
+        """Hvor godt passer kandidaten, når familien også regnes med?"""
+        mine = self.trae.familie(pid)
+        plus, mere, sikre = familie_passer(mine, p)
+        score, grunde = score_match({**self.trae.beskriv(pid), "_beviser": sikre}, kand)
+        if sikre:
+            grunde = [g for g in grunde if "almindeligt navn" not in g]
+        return _loft(max(0, min(99, score + plus)), grunde), mere + grunde, familie_kort(mine, p)
+
+    async def _genvurder(self, op: Opslag) -> None:
+        """Forslag fra før familien blev vist: hent familien, og regn sikkerheden ud igen."""
+        t = self.trae
+        for f in [x for x in t.afventer() if x["type"] == "match" and x["kilde"]["navn"] == "WikiTree" and "familie" not in x and x["til"] in t.personer]:
+            p = await wt_slaegt(op, f["kilde"]["id"])
+            if not p or f.get("status") != "afventer" or f["til"] not in t.personer:
+                continue
+            score, grunde, f["familie"] = self._med_familie(f["til"], f["person"], p)
+            if not any("står som" in g for g in f.get("grunde") or []):  # ellers bygger det på en kobling, der er godkendt
+                f["score"], f["grunde"] = score, grunde
 
     async def _wd_match(self, op: Opslag, pid: str, besk: dict, min_score: int) -> int:
         pers = await wd_soeg(op, besk)
         vurderet = sorted(((*score_match(besk, d), q, dict(d)) for q, d in pers.items()), key=lambda x: -x[0])
-        return sum(self._match_forslag(pid, d, wd_kilde(q, d.pop("_beskrivelse", "")), score, grunde, min_score) for score, grunde, q, d in vurderet[:2])
+        return sum(self._match_forslag(pid, d, wd_kilde(q, d.pop("_beskrivelse", "")), _loft(score, grunde), grunde, min_score) for score, grunde, q, d in vurderet[:2])
 
     # ---------------------------------------------------------------- slægtninge fra en fundet person
     def _passer_ikke(self, pid: str, rolle: str, kand: dict) -> str:
@@ -750,30 +775,57 @@ class Udforsker:
         return nye
 
 
-def familie_passer(mine: list[dict], p: dict) -> tuple[int, list[str]]:
-    """Sammenlign den familie man kender, med familien på WikiTree. Returnerer (point, grunde): plus hvis nogen går igen, minus hvis det er helt andre."""
-    deres = {r: [wt_til_person(x) for x in (p.get(f) or {}).values() if isinstance(x, dict) and x.get("Name")] for r, f in (("barn", "Children"), ("partner", "Spouses"), ("foraelder", "Parents"))}
-    slags = {"barnet": "barn", "manden": "partner", "hustruen": "partner", "ægtefællen": "partner", "faderen": "foraelder", "moderen": "foraelder"}
-    fundet, sammenlignet = [], {"barn": 0, "partner": 0, "foraelder": 0}
-    for m in mine:
-        r = slags.get(m["rolle"])
-        if not r or not deres[r]:
-            continue
+_WT_ROLLER = (("partner", "Spouses"), ("barn", "Children"), ("foraelder", "Parents"))
+_SLAGS = {"barnet": "barn", "manden": "partner", "hustruen": "partner", "ægtefællen": "partner", "faderen": "foraelder", "moderen": "foraelder"}
+
+
+def _wt_familie(p: dict) -> dict[str, list[dict]]:
+    return {r: [wt_til_person(x) for x in (p.get(f) or {}).values() if isinstance(x, dict) and x.get("Name")] if isinstance(p.get(f), dict) else [] for r, f in _WT_ROLLER}
+
+
+def familie_passer(mine: list[dict], p: dict) -> tuple[int, list[str], int]:
+    """Sammenlign den familie man kender, med familien på WikiTree.
+
+    Returnerer (point, grunde, antal sikre): plus hvis nogen går igen, minus hvis det er helt andre. Et barn ved navn Rasmus er ikke noget bevis i sig selv."""
+    deres = _wt_familie(p)
+    sikre, svage, sammenlignet, brugt = [], [], {"barn": 0, "partner": 0, "foraelder": 0}, set()
+    rest = [(m, _SLAGS[m["rolle"]]) for m in mine if m["rolle"] in _SLAGS and deres[_SLAGS[m["rolle"]]]]
+    for _, r in rest:
         sammenlignet[r] += 1
-        ma = aar(m.get("foedt"))
-        for d in deres[r]:
-            da = aar((d.get("foedt") or {}).get("dato"))
-            if navn_lighed(m["fornavn"], d["fornavn"]) >= 0.75 and (ma is None or da is None or abs(ma - da) <= 3):
-                fundet.append(f"{m['rolle']} {m['fornavn'].split()[0]} står der også")
-                break
-    if fundet:
-        return min(24, 12 * len(fundet)), fundet[:3]
-    kendte_boern = [d for d in deres["barn"] if d["fornavn"] not in UDEN_NAVN.values()]
-    if sammenlignet["barn"] >= 2 and kendte_boern:
-        return -35, ["⚠ børnene er nogle andre end dem, du har i træet"]
+    for grad, liste in ((2, sikre), (1, svage)):  # de sikre først, så hver person kun bruges én gang
+        for m, r in list(rest):
+            nr = next((i for i, d in enumerate(deres[r]) if (r, i) not in brugt and genkend(m, d, r) == grad), None)
+            if nr is not None:
+                brugt.add((r, nr))
+                rest.remove((m, r))
+                liste.append((m["rolle"], m["fornavn"] if grad == 2 else m["fornavn"].split()[0]))
+    if sikre:
+        return min(24, 12 * len(sikre)), [f"{r} {n} står der også" for r, n in sikre[:3]], len(sikre)
+    ukendte = len([d for i, d in enumerate(deres["barn"]) if d["fornavn"] not in UDEN_NAVN.values() and ("barn", i) not in brugt])
+    boern_igen = sum(r == "barnet" for r, _ in svage)
+    grunde = [f"⚠ {r} {n} går igen, men det navn er meget almindeligt" for r, n in svage[:2]]
+    if ukendte and sammenlignet["barn"] - boern_igen >= 2:
+        return (-15, [*grunde, "⚠ de andre børn er ikke de samme som i dit træ"], 0) if svage else (-35, ["⚠ børnene er nogle andre end dem, du har i træet"], 0)
+    if svage:
+        return min(8, 4 * len(svage)), grunde, 0
     if sammenlignet["partner"] or sammenlignet["foraelder"]:
-        return -15, ["⚠ familien er en anden end den, du har i træet"]
-    return 0, []
+        return -15, ["⚠ familien er en anden end den, du har i træet"], 0
+    return 0, [], 0
+
+
+def familie_kort(mine: list[dict], p: dict) -> dict[str, list[dict]]:
+    """Familien på WikiTree i kort form, så man selv kan sammenligne på godkend-kortet."""
+    ud = {}
+    for r, liste in _wt_familie(p).items():
+        rk = [{"navn": f"{d['fornavn']} {d['efternavn']}".strip(), "foedt": aar((d.get("foedt") or {}).get("dato")),
+               "ens": max((genkend(m, d, r) for m in mine if _SLAGS.get(m["rolle"]) == r), default=0) == 2} for d in liste]
+        ud[r] = sorted(rk, key=lambda x: x["foedt"] or 9999)[:16]
+    return ud
+
+
+def _loft(score: int, grunde: list[str]) -> int:
+    """Hedder personen noget helt almindeligt, og er der kun et årstal at gå efter, så kan det være hvem som helst."""
+    return min(score, 48) if any("almindeligt navn" in g for g in grunde) else score
 
 
 def ft_forslag(pid: str, f: dict) -> dict:
