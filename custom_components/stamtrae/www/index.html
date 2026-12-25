@@ -86,6 +86,17 @@
   .genvalg{ display:flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--kant); border-radius:11px; padding:5px 10px; font-size:13px; font-weight:600; }
   .genvalg input{ width:90px; padding:0; accent-color:var(--skov2); }
   .knude{ cursor:pointer; }
+  .kunHele{ display:none !important; }
+  #traeVis.hele .kunHele{ display:flex !important; } #traeVis.hele .ikkeHele{ display:none !important; }
+  .genLinje{ position:absolute; left:0; top:0; bottom:0; width:0; z-index:4; }
+  .genLinje button{ position:absolute; left:6px; top:0; height:34px; border:1px solid rgba(160,140,100,.45); border-radius:10px; background:rgba(255,252,243,.86); padding:0 9px; text-align:left; line-height:1.15; white-space:nowrap; font-size:11.5px; box-shadow:0 1px 5px rgba(40,30,10,.12); display:flex; flex-direction:column; justify-content:center; }
+  .genLinje button span{ color:var(--muted); font-size:10.5px; font-variant-numeric:tabular-nums; }
+  .grenFarver{ position:absolute; left:8px; bottom:calc(10px + var(--bund)); right:66px; flex-wrap:wrap; gap:5px; z-index:5; pointer-events:none; }
+  .grenFarver button{ pointer-events:auto; display:inline-flex; align-items:center; gap:6px; border:1px solid var(--kant); background:rgba(255,255,255,.92); border-radius:20px; padding:4px 10px 4px 7px; font-size:12px; font-weight:600; }
+  .grenFarver i{ width:11px; height:11px; border-radius:50%; flex:none; }
+  @keyframes fundet{ 0%,100%{ stroke-width:3 } 50%{ stroke-width:13 } }
+  .knude.fundet .ramme{ stroke:#e0a21a !important; animation:fundet .8s ease-in-out 4; }
+  @media (max-width:600px){ .vaerktoej .segment button{ padding:6px 8px; font-size:13px; } .genLinje button{ left:3px; padding:0 6px; font-size:10px; height:30px; } .genLinje button span{ font-size:9.5px; } }
   .knude:hover .ramme{ stroke-width:6; }
   .knop{ cursor:pointer; }
   .knop:hover circle{ stroke-width:3; }
@@ -355,6 +366,8 @@ function render(nyRute){
 // ======================================================================= TRÆET
 let traeAktiv=false;
 let traeIndst=Object.assign({maade:"aner",stil:"trae",gen:5,rod:""}, ls.get("st_traeIndst",{}));
+if(!traeIndst.heleVist){ traeIndst.maade="hele"; traeIndst.heleVist=1; ls.set("st_traeIndst",traeIndst); } // vis hele slægten første gang
+const hele=()=>traeIndst.maade==="hele"; let findEfter="";
 let view={x:0,y:0,k:1}; let verdenBoks=null; let sidstTraeNoegle="";
 function gemTraeIndst(){ ls.set("st_traeIndst",traeIndst); }
 function traeRod(){ const r=traeIndst.rod&&P()[traeIndst.rod]?traeIndst.rod:(T.rod&&P()[T.rod]?T.rod:Object.keys(P())[0]); return r||null; }
@@ -365,20 +378,21 @@ function visTrae(nyRute){
   const rod=traeRod();
   if(!traeAktiv || !$("traeVis")){
     m.innerHTML=`<div id="traeVis"><svg id="traeSvg"><g id="verden"></g></svg>
-      <div class="vaerktoej">
-        <div class="segment" id="vMaade"><button data-v="aner">🌳 Aner</button><button data-v="efterk">🌿 Efterkommere</button></div>
+      <div class="vaerktoej" id="vaerktoej">
+        <div class="segment" id="vMaade"><button data-v="hele">🌍 Hele slægten</button><button data-v="aner">🌳 Aner</button><button data-v="efterk">🌿 Efterkommere</button></div>
         <div class="segment" id="vStil"><button data-v="trae">Træ</button><button data-v="klassisk">Klassisk</button></div>
-        <label class="genvalg">Generationer <input type="range" id="vGen" min="2" max="9" step="1"><span id="vGenTal"></span></label>
+        <label class="genvalg ikkeHele">Generationer <input type="range" id="vGen" min="2" max="9" step="1"><span id="vGenTal"></span></label>
         <button class="knap lille" id="vRod" title="Vælg hvem træet starter fra"></button>
       </div>
-      <div class="zoomknapper"><button id="zInd" title="Zoom ind">＋</button><button id="zUd" title="Zoom ud">－</button><button id="zTilpas" title="Vis hele træet">⤢</button><button id="zBillede" title="Gem som billede">⤓</button></div>
+      <div class="genLinje kunHele" id="genLinje"></div><div class="grenFarver kunHele" id="grenFarver"></div>
+      <div class="zoomknapper"><button id="zMig" class="kunHele" style="align-items:center;justify-content:center" title="Find mig">⭐</button><button id="zInd" title="Zoom ind">＋</button><button id="zUd" title="Zoom ud">－</button><button id="zTilpas" title="Vis hele træet">⤢</button><button id="zBillede" title="Gem som billede">⤓</button></div>
       <div class="tomtTrae hidden" id="tomtTrae"></div></div>`;
     traeAktiv=true; bindTrae(); nyRute=true;
   }
   $("vGen").value=traeIndst.gen; $("vGenTal").textContent=traeIndst.gen;
   document.querySelectorAll("#vMaade button").forEach(b=>b.classList.toggle("aktiv",b.dataset.v===traeIndst.maade));
   document.querySelectorAll("#vStil button").forEach(b=>b.classList.toggle("aktiv",b.dataset.v===traeIndst.stil));
-  $("traeVis").classList.toggle("klassisk",traeIndst.stil==="klassisk");
+  $("traeVis").classList.toggle("klassisk",traeIndst.stil==="klassisk"); $("traeVis").classList.toggle("hele",hele());
   const tom=$("tomtTrae");
   if(!rod){ tom.classList.remove("hidden"); $("verden").innerHTML="";
     tom.innerHTML=`<div class="boks"><div style="font-size:52px">🌱</div><h2>Plant dit stamtræ</h2>
@@ -388,6 +402,8 @@ function visTrae(nyRute){
     $("vRod").textContent="—"; return; }
   tom.classList.add("hidden");
   $("vRod").textContent="⭐ "+navnId(rod);
+  if(hele()){ const n="hele|"+rod, foer=sidstTraeNoegle; tegnSlaegt(rod); sidstTraeNoegle=n;
+    if(nyRute||!foer.startsWith("hele|")) tilpas(false); if(foer!==n&&(foer.startsWith("hele|")||rute.arg)) findISlaegt(rod); if(findEfter){ findISlaegt(findEfter); findEfter=""; } return; }
   const noegle=rod+"|"+traeIndst.maade+"|"+traeIndst.gen+"|"+traeIndst.stil;
   tegnTrae(rod);
   if(nyRute || noegle!==sidstTraeNoegle) tilpas(true);
@@ -428,7 +444,7 @@ function frø(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt
 function el(tag,attrs,forael){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(forael) forael.appendChild(e); return e; }
 function bez(p0,p1,p2,p3,t){ const u=1-t; return [u*u*u*p0[0]+3*u*u*t*p1[0]+3*u*t*t*p2[0]+t*t*t*p3[0], u*u*u*p0[1]+3*u*u*t*p1[1]+3*u*t*t*p2[1]+t*t*t*p3[1]]; }
 function gren(p0,p1,p2,p3,w0,w1){ // tilspidset gren som udfyldt form
-  const N=18, V=[], H=[];
+  const N=Math.hypot(p3[0]-p0[0],p3[1]-p0[1])>260?40:18, V=[], H=[];
   for(let i=0;i<=N;i++){ const t=i/N; const a=bez(p0,p1,p2,p3,Math.max(0,t-0.01)), b=bez(p0,p1,p2,p3,Math.min(1,t+0.01));
     let dx=b[0]-a[0], dy=b[1]-a[1]; const l=Math.hypot(dx,dy)||1; dx/=l; dy/=l; const p=bez(p0,p1,p2,p3,t);
     const w=(w0+(w1-w0)*Math.pow(t,0.8))/2; V.push([p[0]-dy*w,p[1]+dx*w]); H.push([p[0]+dy*w,p[1]-dx*w]); }
@@ -550,44 +566,304 @@ function tegnKnop(n,lag,klassisk){
   l.textContent=har?(n.antal+" forslag"):({far:"Tilføj far",mor:"Tilføj mor",barn:"Tilføj barn"}[n.rolle]||"Tilføj");
 }
 
+// ======================================================================= HELE SLÆGTEN (de ældste øverst, de yngste nederst)
+const HB=132, HH=94, HPAR=146, HSB=152, HSH=38;      // kort: bredde, højde, afstand i et par – stabel af søskende: bredde, højde
+const GRENFARVE={eg:["#2f6b47","#5fae62"],ff:["#23796a","#4f9f7a"],fm:["#a9731a","#d2a13c"],mf:["#3c63a8","#6f9fc4"],mm:["#a33f63","#cf7a72"],par:["#7450a8","#a588c4"]};
+let slaegt=null, slaegtNoegle="";
+const foedtAar=p=>p?(aar(p.foedt)||aar(p.doebt)):null;
+
+// Finder alle, der hænger sammen med rod, deler dem i generationer og lægger dem på plads
+function bygSlaegt(rod,stabelMaks,stabelMin){
+  const FM={}, fb={}, fp={};
+  Object.entries(F()).forEach(([k,f])=>{ const m={k,par:(f.partnere||[]).filter(x=>P()[x]),boern:(f.boern||[]).filter(x=>P()[x])}; FM[k]=m;
+    m.boern.forEach(x=>(fb[x]=fb[x]||[]).push(m)); m.par.forEach(x=>(fp[x]=fp[x]||[]).push(m)); });
+  // generation (0 = rod, 1 = forældre, -1 = børn) og hvilken gren af slægten man hører til
+  const g={[rod]:0}, gren={[rod]:"eg"}, koe=[rod]; const [far,mor]=farMor(rod);
+  const saet=(x,v,c)=>{ if(g[x]==null){ g[x]=v; gren[x]=c; koe.push(x); } };
+  while(koe.length){ const x=koe.shift(), c=gren[x];
+    const op=x===far||x===mor; const [xf,xm]=op?farMor(x):[null,null];
+    (fb[x]||[]).forEach(m=>{ m.par.forEach(y=>saet(y,g[x]+1,x===rod?"eg":op?(x===far?(y===xm?"fm":"ff"):(y===xm?"mm":"mf")):c));
+      m.boern.forEach(y=>saet(y,g[x],op?(x===far?"ff":"mf"):c)); });
+    (fp[x]||[]).forEach(m=>{ m.par.forEach(y=>saet(y,g[x],x===rod?"par":c)); m.boern.forEach(y=>saet(y,g[x]-1,c)); }); }
+  // lige linje: rod, alle aner og alle efterkommere
+  const lige=new Set([rod]);
+  (function op(x){ (fb[x]||[]).forEach(m=>m.par.forEach(y=>{ if(!lige.has(y)){ lige.add(y); op(y); } })); })(rod);
+  (function ned(x){ (fp[x]||[]).forEach(m=>m.boern.forEach(y=>{ if(!lige.has(y)){ lige.add(y); ned(y); } })); })(rod);
+  const opad=new Set(); // rod og rods partner med alle deres aner: træets tykke grene
+  const opIgen=x=>{ if(opad.has(x)) return; opad.add(x); (fb[x]||[]).forEach(m=>m.par.forEach(opIgen)); }; opIgen(rod); const partnerMedAner=[]; (fp[rod]||[]).forEach(m=>m.par.forEach(x=>{ if(x!==rod&&(fb[x]||[]).length){ partnerMedAner.push(x); opIgen(x); } }));
+  const antalAner={}; const taelAner=(x,set)=>{ if(antalAner[x]!=null) return antalAner[x]; if(set.has(x)) return 0; set.add(x); let n=0; (fb[x]||[]).forEach(m=>m.par.forEach(y=>n+=1+taelAner(y,set))); return antalAner[x]=n; };
+
+  // enheder: et par (eller en kæde af ægteskaber) er én enhed; søskende uden egen familie samles i en stabel
+  const enhed={}, alleE=[];
+  const nyE=e=>{ e.nr=alleE.length; alleE.push(e); return e; };
+  Object.keys(g).forEach(x=>{ if(enhed[x]) return;
+    const med=new Set([x]), k=[x]; while(k.length){ const y=k.pop(); (fp[y]||[]).forEach(m=>m.par.forEach(z=>{ if(!med.has(z)&&g[z]===g[x]){ med.add(z); k.push(z); } })); }
+    const naboer=y=>{ const u=[]; (fp[y]||[]).forEach(m=>m.par.forEach(z=>{ if(z!==y&&med.has(z)&&!u.includes(z)) u.push(z); })); return u; };
+    let p=[...med];
+    if(p.length===2) p.sort((a,b)=>(P()[a].koen==="M"?0:P()[a].koen==="K"?2:1)-(P()[b].koen==="M"?0:P()[b].koen==="K"?2:1));
+    else if(p.length>2){ const start=p.filter(y=>naboer(y).length===1)[0]||p[0]; const ud=[], set=new Set();
+      (function gaa(y){ set.add(y); ud.push(y); naboer(y).sort((a,b)=>naboer(a).length-naboer(b).length).forEach(z=>{ if(!set.has(z)) gaa(z); }); })(start); p=ud; }
+    const e=nyE({p,g:g[x],b:HB+(p.length-1)*HPAR}); p.forEach(y=>enhed[y]=e); });
+  const stabel={}; // familie -> stabel
+  Object.values(FM).forEach(m=>{ const blade=m.boern.filter(x=>enhed[x]&&!lige.has(x)&&!(fp[x]||[]).length&&(fb[x]||[]).length===1);
+    if(blade.length<stabelMin||m.par.some(x=>lige.has(x)&&g[x]===1)) return; blade.sort((a,b)=>(foedtAar(P()[a])||9999)-(foedtAar(P()[b])||9999));
+    blade.forEach(x=>{ enhed[x].vaek=true; });
+    const kol=Math.ceil(blade.length/stabelMaks), rk=Math.ceil(blade.length/kol);
+    const e=nyE({p:[],stak:blade,kol,rk,g:g[blade[0]],b:kol*HSB+(kol-1)*6+12,h:rk*(HSH+5)+11}); stabel[m.k]=e; blade.forEach(x=>enhed[x]=e); });
+  const pOff=(e,x)=>e.stak?0:(e.p.indexOf(x)-(e.p.length-1)/2)*HPAR;
+  // familiens anker: midt mellem forældrene
+  const fams=Object.values(FM).filter(m=>[...m.par,...m.boern].some(x=>g[x]!=null));
+  fams.forEach(m=>{ m.e=m.par.length?enhed[m.par[0]]:null; m.boernE=[]; m.led=[];
+    m.boern.forEach(x=>{ const e=enhed[x]; if(e.stak){ if(!m.boernE.includes(e)){ m.boernE.push(e); m.led.push({e,x:null}); } } else { m.boernE.push(e); m.led.push({e,x}); } }); });
+  const anker=m=>{ const o=m.par.filter(x=>enhed[x]===m.e).map(x=>pOff(m.e,x)); return o.reduce((s,v)=>s+v,0)/o.length; };
+  const boernSort=m=>[...new Set(m.led.map(l=>l.e))].sort((a,b)=>{ const v=e=>e.stak?-1:Math.min(...e.p.filter(x=>m.boern.includes(x)).map(x=>foedtAar(P()[x])||9999)); return v(a)-v(b); });
+
+  // rækkefølge fra venstre mod højre: fars slægt, en selv, mors slægt
+  const raek={}, sat=new Set();
+  const ud=e=>{ if(sat.has(e)) return false; sat.add(e); (raek[e.g]=raek[e.g]||[]).push(e); return true; };
+  function ned(e){ if(!ud(e)) return; e.p.forEach(x=>(fp[x]||[]).forEach(m=>boernSort(m).forEach(ned))); e.p.forEach(x=>{ if((fb[x]||[]).length) op(x); }); }
+  function op(x){ (fb[x]||[]).forEach(m=>{ const U=m.e; if(U&&sat.has(U)) return;
+    const venstre=U?U.p[0]:null, resten=U?U.p.slice(1):[]; if(venstre) op(venstre); if(U) ud(U);
+    (U?U.p:[]).forEach(y=>(fp[y]||[]).forEach(n=>boernSort(n).forEach(c=>{ if(!c.p.includes(x)) ned(c); else if(c===enhed[rod]) ned(c); })));
+    if(!U) boernSort(m).forEach(c=>{ if(!c.p.includes(x)) ned(c); });
+    resten.forEach(op); }); }
+  op(rod); ned(enhed[rod]);
+  alleE.forEach(e=>{ if(!e.vaek&&!sat.has(e)) ud(e); });
+  const gs=Object.keys(raek).map(Number).sort((a,b)=>b-a);
+
+  // færre krydsende streger: flyt eller vend enheder, så længe det hjælper
+  const kanter={}; fams.forEach(m=>{ if(!m.e) return; m.led.forEach(l=>{ if(l.e.g===m.e.g-1) (kanter[m.e.g]=kanter[m.e.g]||[]).push({m,l}); }); });
+  const plads=()=>{ gs.forEach(v=>raek[v].forEach((e,i)=>e.i=i)); }; plads();
+  const kryds=v=>{ const K=kanter[v]; if(!K) return 0; const a=K.map(k=>k.m.e.i+anker(k.m)/5000), b=K.map(k=>k.l.e.i+(k.l.x?pOff(k.l.e,k.l.x)/5000:0)); let n=0;
+    for(let i=0;i<K.length;i++) for(let j=i+1;j<K.length;j++) if((a[i]-a[j])*(b[i]-b[j])<0) n++; return n; };
+  const frist=performance.now()+500; // i et meget stort træ stoppes der efter et halvt sekund
+  for(let gang=0,bedre=true;bedre&&gang<8&&performance.now()<frist;gang++){ bedre=false;
+    gs.forEach(v=>{ const R=raek[v]; if(!kryds(v)&&!kryds(v+1)) return;
+      [...R].forEach(e=>{ if(performance.now()>frist) return; let nu=kryds(v)+kryds(v+1); if(!nu) return;
+        if(e.p.length===2){ e.p.reverse(); const n=kryds(v)+kryds(v+1); if(n<nu){ nu=n; bedre=true; } else e.p.reverse(); }
+        const fra=R.indexOf(e); let bedst=fra, bn=nu;
+        for(let til=0;til<R.length;til++){ if(til===fra) continue; if(performance.now()>frist) break; const S=R.filter(z=>z!==e); S.splice(til,0,e); S.forEach((z,i)=>z.i=i); const n=kryds(v)+kryds(v+1); if(n<bn||(n===bn&&bedst!==fra&&Math.abs(til-fra)<Math.abs(bedst-fra))){ bn=n; bedst=til; } }
+        if(bedst!==fra){ R.splice(fra,1); R.splice(bedst,0,e); bedre=true; } R.forEach((z,i)=>z.i=i); }); }); }
+
+  // vandrette pladser: forældre midt over børn og søskende tæt sammen, uden at noget overlapper
+  gs.forEach(v=>{ let x=0; raek[v].forEach(e=>{ e.x=x+e.b/2; x+=e.b+24; }); raek[v].forEach(e=>e.x-=x/2); });
+  fams.forEach(m=>{ m.anker=m.e?anker(m):0; const L=m.led.slice().sort((a,b)=>a.e.i-b.e.i||((a.x?pOff(a.e,a.x):0)-(b.x?pOff(b.e,b.x):0))); m.led=L;
+    let x=0; const set=[]; L.forEach(l=>{ if(!set.includes(l.e)){ set.push(l.e); l.e._o=x+l.e.b/2; x+=l.e.b+16; } l.o=l.e._o+(l.x?pOff(l.e,l.x):0); });
+    if(L.length){ const mid=(L[0].o+L[L.length-1].o)/2; L.forEach(l=>l.o-=mid); } });
+  const iFam=new Map(); fams.forEach(m=>m.led.forEach(l=>{ if(!iFam.has(l.e)) iFam.set(l.e,new Set()); iFam.get(l.e).add(m); })); const soesk=(a,b)=>iFam.has(a)&&iFam.has(b)&&[...iFam.get(a)].some(m=>iFam.get(b).has(m));
+  const luft={}; gs.forEach(v=>{ luft[v]=raek[v].map((e,i)=>i?(soesk(raek[v][i-1],e)?14:34):0); });
+  const traek=new Map(alleE.map(e=>[e,[]]));
+  fams.forEach(m=>{ if(m.e&&m.led.length){ const L=m.led; const tung=L.some(l=>l.x&&lige.has(l.x))?1.4:1;
+      traek.get(m.e).push({v:1,f:()=>(L[0].e.x+(L[0].x?pOff(L[0].e,L[0].x):0)+L[L.length-1].e.x+(L[L.length-1].x?pOff(L[L.length-1].e,L[L.length-1].x):0))/2-m.anker});
+      L.forEach(l=>traek.get(l.e).push({v:tung/Math.sqrt(L.length),f:()=>m.e.x+m.anker+l.o-(l.x?pOff(l.e,l.x):0)})); }
+    else if(!m.e&&m.led.length>1) m.led.forEach((l,i)=>{ if(i) traek.get(l.e).push({v:1,f:()=>m.led[0].e.x+l.o-m.led[0].o}); }); });
+  function saetRaekke(v){ const R=raek[v], o=[]; let s=0; R.forEach((e,i)=>{ if(i) s+=R[i-1].b/2+luft[v][i]+e.b/2; o.push(s); });
+    const blok=[]; R.forEach((e,i)=>{ const T2=traek.get(e); let w=0.02, t=0.02*e.x; T2.forEach(q=>{ w+=q.v; t+=q.v*q.f(); }); let b={w,t:t-w*o[i],n:1};
+      while(blok.length&&blok[blok.length-1].t/blok[blok.length-1].w>b.t/b.w){ const c=blok.pop(); b={w:b.w+c.w,t:b.t+c.t,n:b.n+c.n}; } blok.push(b); });
+    let i=0; blok.forEach(b=>{ for(let j=0;j<b.n;j++,i++) R[i].x=b.t/b.w+o[i]; }); }
+  for(let k=0;k<140;k++){ gs.forEach(saetRaekke); gs.slice().reverse().forEach(saetRaekke); }
+
+  // spor til de vandrette streger, så to familier aldrig deler streg
+  const spor={}; gs.forEach(v=>{ const L=fams.filter(m=>m.e&&m.e.g===v&&m.led.length).map(m=>{ const xs=m.led.map(l=>l.e.x+(l.x?pOff(l.e,l.x):0)), a=m.e.x+m.anker; return {m,a,v:Math.min(a,...xs),h:Math.max(a,...xs)}; }).sort((p,q)=>p.v-q.v);
+    const ender=[]; L.forEach(z=>{ let i=ender.findIndex(s=>s+16<z.v); if(i<0){ i=ender.length; ender.push(0); } ender[i]=z.h; z.m.spor=i; }); spor[v]=ender.length; });
+  const linjer={}; gs.forEach(v=>{ const alle=raek[v].flatMap(e=>e.stak||e.p); const aarene=alle.map(x=>foedtAar(P()[x])).filter(Boolean); linjer[v]={antal:alle.length,fra:aarene.length?Math.min(...aarene):null,til:aarene.length?Math.max(...aarene):null}; });
+  const udenfor=Object.keys(P()).filter(x=>g[x]==null).sort((a,b)=>(foedtAar(P()[a])||9999)-(foedtAar(P()[b])||9999));
+  let mn=Infinity,mx=-Infinity; alleE.forEach(e=>{ if(e.vaek) return; mn=Math.min(mn,e.x-e.b/2); mx=Math.max(mx,e.x+e.b/2); });
+  const erPar=(a,b)=>(fp[a]||[]).some(m=>m.par.includes(b));
+  return {rod,far,mor,erPar,opad,partnerMedAner,g,gs,gk:gren,lige,raek,fams,enhed,pOff,spor,linjer,udenfor,minX:mn,maxX:mx,taelAner:x=>taelAner(x,new Set()),kryds:gs.reduce((s,v)=>s+kryds(v),0)};
+}
+function genNavn(v,rod){ const mig=rod===T.rod;
+  if(v===0) return mig?"Din generation":((P()[rod].fornavn||"").split(" ")[0]+"s generation").replace(/ss gen/,"s’ gen");
+  if(v>0) return v===1?"Forældre":v===2?"Bedsteforældre":v===3?"Oldeforældre":v===4?"Tipoldeforældre":(v-3)+" × tipolde";
+  return v===-1?"Børn":v===-2?"Børnebørn":v===-3?"Oldebørn":(-v-2)+" × oldebørn"; }
+// efternavnet uden ægtefællens navn til sidst (Courdt Petersen, gift Petersen → Courdt)
+function slaegtsnavn(x){ const p=P()[x]; let n=(p.efternavn||p.fornavn||"").trim(); if(p.koen==="K") partnere(x).forEach(y=>{ const e=(P()[y].efternavn||"").trim(); if(e&&n.endsWith(" "+e)) n=n.slice(0,-e.length-1).trim(); }); return n; }
+const maalCtx=document.createElement("canvas").getContext("2d"), SERIF="Georgia,'Iowan Old Style',serif";
+function bredtTekst(t,px,fed){ maalCtx.font=(fed?"700 ":"")+px+"px "+(fed?SERIF:"-apple-system,'Segoe UI',Roboto,Arial,sans-serif"); return maalCtx.measureText(t).width; }
+// finder en udgave af navnet, der kan stå på kortet: først lidt mindre skrift, så forkortede mellemnavne
+function passende(t,bred,px,fed,bagfra){ const ord=t.split(/\s+/); const maal=()=>px*bred/Math.max(bred,bredtTekst(ord.join(" "),px,fed));
+  const nr=ord.map((o,i)=>i).filter(i=>(bagfra?i<ord.length-1:i>0)&&!/^["“(]/.test(ord[i])&&ord[i].length>2); if(!bagfra) nr.reverse();
+  while(maal()<px*0.86&&nr.length){ const i=nr.shift(); ord[i]=ord[i][0]+"."; }
+  const f=maal(); if(f>=px*0.78) return [ord.join(" "),f]; let u=ord.join(" "); while(u.length>3&&bredtTekst(u+"…",px*0.86,fed)>bred) u=u.slice(0,-1); return [u+"…",px*0.86]; }
+function bladSti(x,y,r){ const s=0.9+r()*1.1, a=r()*Math.PI*2, c=Math.cos(a)*s, d=Math.sin(a)*s; const t=(px,py)=>(x+px*c-py*d).toFixed(1)+","+(y+px*d+py*c).toFixed(1);
+  return `M${t(0,0)}C${t(5,-7)} ${t(15,-8)} ${t(22,0)}C${t(15,8)} ${t(5,7)} ${t(0,0)}Z`; }
+
+function tegnSlaegt(rod){
+  const vis=$("traeVis"), W=vis.clientWidth||800, H=vis.clientHeight||600, hoej=H>W;
+  const noegle=[T.ver,rod,hoej].join("|");
+  if(noegle!==slaegtNoegle||!slaegt){ slaegt=bygSlaegt(rod,hoej?6:4,hoej?2:3); slaegtNoegle=noegle; }
+  const S=slaegt, klassisk=traeIndst.stil==="klassisk", {raek,gs,gk,lige,fams,pOff}=S;
+  const g=$("verden"); g.innerHTML="";
+  const defs=el("defs",{},g);
+  defs.innerHTML=`<linearGradient id="bark" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#4a3220"/><stop offset=".45" stop-color="#7d5636"/><stop offset=".7" stop-color="#6a4729"/><stop offset="1" stop-color="#3e2a1a"/></linearGradient>
+    <radialGradient id="jord" cx=".5" cy=".35" r=".6"><stop offset="0" stop-color="#8dbb62"/><stop offset=".7" stop-color="#6f9f4b"/><stop offset="1" stop-color="#6f9f4b" stop-opacity="0"/></radialGradient>
+    <linearGradient id="skilt" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#f4ead3"/></linearGradient>
+    <linearGradient id="initM" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#8fb0ea"/><stop offset="1" stop-color="#4f7fd6"/></linearGradient>
+    <linearGradient id="initK" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#eaa3c0"/><stop offset="1" stop-color="#d4628f"/></linearGradient>
+    <linearGradient id="initu" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#cfc4ab"/><stop offset="1" stop-color="#a89c84"/></linearGradient>
+    <clipPath id="rundt" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath>
+    ${Object.entries(GRENFARVE).map(([k,f])=>`<radialGradient id="kr_${k}" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="${f[1]}" stop-opacity=".62"/><stop offset=".6" stop-color="${f[1]}" stop-opacity=".34"/><stop offset="1" stop-color="${f[1]}" stop-opacity="0"/></radialGradient>`).join("")}`;
+  // lodret plads: på en høj skærm trækkes generationerne fra hinanden, så træet fylder skærmen
+  const rkH={}; let grund=0; gs.forEach((v,i)=>{ rkH[v]=Math.max(HH,...raek[v].map(e=>e.stak?e.h:HH)); grund+=rkH[v]+(i<gs.length-1?58+S.spor[v]*13:0); });
+  const bredde=S.maxX-S.minX, ekstra=Math.max(0,Math.min(hoej?260:70,(bredde*Math.max(0.3,(H-230)/(W-80))-grund-300)/Math.max(1,gs.length-1)));
+  const Y={}; let y=0; gs.forEach(v=>{ Y[v]=y; y+=rkH[v]+58+S.spor[v]*13+ekstra; });
+  const bund=Y[gs[gs.length-1]]+rkH[gs[gs.length-1]];
+  S.Y=Y; S.rkH=rkH; S.pos={};
+  const lagBaand=el("g",{},g), lagKrone=el("g",{},g), lagJord=el("g",{},g), lagGren=el("g",{},g), lagBlad=el("g",{},g), lagKnude=el("g",{},g);
+  const minX=S.minX-70, maxX=S.maxX+70, midt=(S.minX+S.maxX)/2;
+  const farve=x=>GRENFARVE[gk[x]||"eg"][0];
+  const famFarve=m=>GRENFARVE[m.par.includes(rod)||m.boern.includes(rod)?"eg":gk[m.par[0]]||"eg"][0];
+  const top=e=>Y[e.g], cx=(e,x)=>e.x+(x?pOff(e,x):0);
+
+  if(klassisk) gs.forEach((v,i)=>{ if(i%2) el("rect",{x:minX,y:Y[v]-26,width:maxX-minX,height:rkH[v]+52,rx:26,fill:"#efe6d1",opacity:.55},lagBaand); });
+  // farvet løv bag hver familie
+  Object.values(raek).flat().forEach(e=>{ const n=gk[(e.stak||e.p)[0]]||"eg"; el("ellipse",{cx:e.x,cy:Y[e.g]+(e.stak?e.h:HH)/2,rx:e.b/2+95,ry:(e.stak?e.h:HH)/2+(klassisk?60:95),fill:`url(#kr_${n})`,opacity:klassisk?.5:1},lagKrone); });
+
+  if(!klassisk){
+    // stamme, rødder og græs under en selv
+    const re=S.enhed[rod], sx=cx(re,rod), sy=top(re)+HH*0.6, jy=bund+150, tyk=Math.min(120,46+9*Math.sqrt(S.taelAner(rod))), r=frø("rod"+rod);
+    el("ellipse",{cx:sx,cy:jy+16,rx:Math.max(700,bredde*0.3),ry:84,fill:"url(#jord)"},lagJord);
+    for(let i=0;i<7;i++){ const side=i%2?1:-1, len=80+r()*130; el("path",{d:gren_([side*tyk*0.3,jy-60],[side*tyk*0.8,jy-14],[side*(tyk*0.7+len*0.6),jy+14],[side*(tyk*0.6+len),jy+30+r()*20],tyk*0.6,5,sx),fill:"url(#bark)"},lagJord); }
+    S.partnerMedAner.forEach(x=>{ const px=cx(S.enhed[x],x), t=7+7*Math.sqrt(S.taelAner(x)); el("path",{d:gren([sx,sy+230],[sx,sy+120],[px,sy+130],[px,sy-30],t*1.6,t),fill:"url(#bark)"},lagGren); });
+    el("path",{d:gren([sx,jy+8],[sx,jy-(jy-sy)*0.35],[sx,sy+(jy-sy)*0.3],[sx,sy],tyk*1.9,tyk*1.05),fill:"url(#bark)"},lagGren);
+    let gr=""; for(let i=0;i<70;i++){ const x=sx+(r()-0.5)*Math.max(1100,bredde*0.45), yy=jy+4+r()*44, h=12+r()*16; gr+=`M${x.toFixed(0)},${yy.toFixed(0)}q3,-${h.toFixed(0)} ${(6+r()*4).toFixed(0)},-${(h+3).toFixed(0)}M${(x+4).toFixed(0)},${yy.toFixed(0)}q0,-${(h*0.8).toFixed(0)} -4,-${h.toFixed(0)}`; }
+    el("path",{d:gr,stroke:"#5f8f3e","stroke-width":2.2,fill:"none","stroke-linecap":"round"},lagJord);
+    S.jy=jy;
+  }
+  function gren_(a,b,c,d,w0,w1,ox){ return gren([a[0]+ox,a[1]],[b[0]+ox,b[1]],[c[0]+ox,c[1]],[d[0]+ox,d[1]],w0,w1); }
+
+  // streger/grene mellem forældre og børn
+  const blade={}; const laeg=(x,yy,r,k)=>{ const f=r()<0.3?GRENFARVE[k][0]:r()<0.5?GRENFARVE[k][1]:GROENNE[Math.floor(r()*GROENNE.length)]; (blade[f]=blade[f]||[]).push(bladSti(x,yy,r)); };
+  const tykkelse=x=>6+7*Math.sqrt(S.taelAner(x));
+  const tegnes=[];
+  fams.forEach(m=>{ if(!m.e||!m.led.length) return; const ax=m.e.x+m.anker, par=m.par.length>1, a0=top(m.e)+(par?21:HH-2), kanal=Y[m.e.g]+rkH[m.e.g];
+    const f=famFarve(m), bar=kanal+30+m.spor*13+ekstra*0.42;
+    m.led.forEach(l=>{ const x=cx(l.e,l.x), yy=top(l.e)+(l.e.stak?0:1), direkte=l.x&&lige.has(l.x), rr=frø((l.x||m.k)+"g");
+      if(l.e.g>=m.e.g){ tegnes.push({z:0,fam:m.k,d:`M${ax},${a0}C${ax},${a0+90} ${x},${yy-90} ${x},${yy}`,stroke:f,w:2,dash:"6 5"}); return; }
+      if(klassisk){ const R=Math.min(10,Math.abs(x-ax)/2), s=Math.sign(x-ax);
+        tegnes.push({z:direkte?2:1,fam:m.k,d:Math.abs(x-ax)<1?`M${ax},${a0}V${yy}`:`M${ax},${a0}V${bar-R}Q${ax},${bar} ${ax+s*R},${bar}H${x-s*R}Q${x},${bar} ${x},${bar+R}V${yy}`,stroke:f,w:direkte?5:2.2}); return; }
+      const dy=yy-kanal, p0=[ax,a0], p1=[ax,kanal+dy*0.62], p2=[x,yy-dy*0.66], p3=[x,yy+16];
+      const hoved=l.x&&S.opad.has(l.x);
+      const w1=hoved?tykkelse(l.x):l.e.stak?6:5, w0=hoved?Math.max(9,w1*0.62):7;
+      tegnes.push({z:hoved?2:1,fyld:gren(p0,p1,p2,p3,w0,w1)});
+      for(let i=0;i<(hoved?7:4);i++){ const t=0.2+rr()*0.7, p=bez(p0,p1,p2,p3,t); laeg(p[0]+(rr()-0.5)*26,p[1]+(rr()-0.5)*22,rr,gk[l.x||m.boern[0]]||"eg"); } }); });
+  // først de lyse kanter for hele familien, så stregerne: så brydes en families egne streger ikke
+  if(klassisk){ const paaFam={}; tegnes.forEach(t=>(paaFam[t.fam]=paaFam[t.fam]||[]).push(t)); const L=Object.values(paaFam).sort((a,b)=>Math.max(...a.map(t=>t.z))-Math.max(...b.map(t=>t.z)));
+    L.forEach(l=>{ el("path",{d:l.map(t=>t.d).join(""),fill:"none",stroke:"#f6f1e6","stroke-width":l.some(t=>t.w>3)?9:6},lagGren); l.sort((a,b)=>a.z-b.z).forEach(t=>el("path",Object.assign({d:t.d,fill:"none",stroke:t.stroke,"stroke-width":t.w,"stroke-linejoin":"round"},t.dash?{"stroke-dasharray":t.dash}:{}),lagGren)); }); }
+  else tegnes.sort((a,b)=>a.z-b.z).forEach(t=>el("path",t.fyld?{d:t.fyld,fill:"url(#bark)"}:{d:t.d,fill:"none",stroke:t.stroke,"stroke-width":t.w,"stroke-dasharray":t.dash||""},lagGren));
+
+  // personerne
+  const maalFs=new Set(afventer().map(f=>f.til));
+  function kort(x,px,py){ const p=P()[x], k=kTil(p.koen), dir=lige.has(x), mig=x===rod; S.pos[x]={x:px,y:py+HH/2};
+    const gg=el("g",{class:"knude","data-pid":x,transform:`translate(${px.toFixed(1)},${py.toFixed(1)})`},lagKnude);
+    el("rect",{x:-HB/2+1,y:22,width:HB,height:HH-20,rx:11,fill:"#2a1d0a",opacity:.16},gg);
+    el("rect",{x:-HB/2,y:19,width:HB,height:HH-20,rx:11,fill:mig?"#fff3cf":klassisk?"#fffdf7":"url(#skilt)",stroke:mig?"#c8963e":dir?farve(x):klassisk?GRENFARVE[gk[x]][1]:"#cdb98e","stroke-width":mig?4:dir?3:1.4,class:"ramme"},gg);
+    el("circle",{cy:21,r:22,fill:"#fffaf0",stroke:k==="M"?"#4f7fd6":k==="K"?"#d4628f":"#a89c84","stroke-width":3.5},gg); el("circle",{cy:21,r:19,fill:`url(#init${k})`},gg);
+    const url=fotoUrl(x);
+    if(p.foto){ const im=el("image",{x:-20,y:1,width:40,height:40,"clip-path":"url(#rundt)","data-foto":x,preserveAspectRatio:"xMidYMid slice"},gg); if(url) im.setAttribute("href",url); else im.style.display="none"; }
+    const it=el("text",{y:26.5,"text-anchor":"middle","font-size":15,"font-weight":700,fill:"#fff",class:"init","font-family":"Georgia,serif"},gg); it.textContent=initialer(p).replace(/[^A-ZÆØÅÉÖÄÜ]/g,"")||"?"; if(url) it.style.display="none";
+    const fn=(p.fornavn||"").trim(), en=(p.efternavn||"").trim(), hel=(fn+" "+en).trim()||"Uden navn", l=!fn||!en||bredtTekst(hel,12.5,true)<=HB-12?[passende(hel,HB-12,12.5,true)]:[passende(fn,HB-12,12.5,true),passende(en,HB-12,12.5,true,true)], a=aarTekst(p);
+    const y0=a?(l.length>1?57:61):(l.length>1?64:70);
+    l.forEach((s,i)=>{ el("text",{y:y0+i*14.5,"text-anchor":"middle","font-size":s[1].toFixed(2),"font-weight":700,fill:"#2c2a25","font-family":SERIF},gg).textContent=s[0]; });
+    if(a) el("text",{y:y0+l.length*14.5,"text-anchor":"middle","font-size":11.5,fill:"#6f6450"},gg).textContent=a;
+    if(mig) el("text",{x:34,y:14,"text-anchor":"middle","font-size":19},gg).textContent="⭐";
+    if(maalFs.has(x)){ el("circle",{cx:-34,cy:14,r:10,fill:"#c8963e",stroke:"#fff","stroke-width":2,class:"glod"},gg); el("text",{x:-34,y:18.5,"text-anchor":"middle","font-size":12,"font-weight":800,fill:"#fff"},gg).textContent="?"; } }
+  function smaakort(x,px,py){ const p=P()[x], k=kTil(p.koen); S.pos[x]={x:px,y:py+HSH/2};
+    const gg=el("g",{class:"knude","data-pid":x,transform:`translate(${px.toFixed(1)},${py.toFixed(1)})`},lagKnude);
+    el("rect",{x:-HSB/2,y:0,width:HSB,height:HSH,rx:9,fill:klassisk?"#fffdf7":"url(#skilt)",stroke:klassisk?GRENFARVE[gk[x]][1]:"#cdb98e","stroke-width":1.2,class:"ramme"},gg);
+    el("rect",{x:-HSB/2+5,y:6,width:5,height:HSH-12,rx:2.5,fill:k==="M"?"#4f7fd6":k==="K"?"#d4628f":"#a89c84"},gg);
+    const fn=(p.fornavn||"").trim(), en=(p.efternavn||"").trim(), a=aarTekst(p);
+const n1=passende(fn||en||"Uden navn",HSB-28,12,true); el("text",{x:-HSB/2+16,y:16,"font-size":n1[1].toFixed(2),"font-weight":700,fill:"#2c2a25","font-family":SERIF},gg).textContent=n1[0];
+    const rest=a?" · "+a:"", n2=fn&&en?passende(en,HSB-24-bredtTekst(rest,10.5),10.5,false,true):["",10.5];
+    el("text",{x:-HSB/2+16,y:30,"font-size":n2[1].toFixed(2),fill:"#6f6450"},gg).textContent=n2[0]?n2[0]+rest:a;
+    if(maalFs.has(x)) el("circle",{cx:HSB/2-10,cy:9,r:5.5,fill:"#c8963e",stroke:"#fff","stroke-width":1.5,class:"glod"},gg); }
+  Object.values(raek).flat().forEach(e=>{ const yy=Y[e.g];
+    if(e.stak){ el("rect",{x:e.x-e.b/2,y:yy,width:e.b,height:e.h,rx:14,fill:klassisk?"#f8f1df":"#7d5636",opacity:klassisk?.95:.32,stroke:klassisk?GRENFARVE[gk[e.stak[0]]][0]:"#5a3d24","stroke-width":1.6},lagKnude);
+      e.stak.forEach((x,i)=>{ const c=Math.floor(i/e.rk), r=i%e.rk; smaakort(x,e.x+(c-(e.kol-1)/2)*(HSB+6),yy+8+r*(HSH+5)); }); return; }
+    e.p.forEach((x,i)=>{ if(i&&S.erPar(x,e.p[i-1])){ const mx=e.x+pOff(e,x)-HPAR/2; el("line",{x1:mx-HPAR/2+22,x2:mx+HPAR/2-22,y1:yy+12,y2:yy+12,stroke:klassisk?"#b08a3c":"#7d5636","stroke-width":klassisk?3:5},lagGren); } });
+    e.p.forEach(x=>kort(x,e.x+pOff(e,x),yy));
+    e.p.forEach((x,i)=>{ if(i&&S.erPar(x,e.p[i-1])){ const mx=e.x+pOff(e,x)-HPAR/2; el("circle",{cx:mx,cy:yy+12,r:9.5,fill:"#fff8e6",stroke:"#c8963e","stroke-width":2},lagKnude); el("path",{d:`M${mx-2.2},${yy+12}m-3.4,0a3.4,3.4 0 1,0 6.8,0a3.4,3.4 0 1,0 -6.8,0M${mx+2.2},${yy+12}m-3.4,0a3.4,3.4 0 1,0 6.8,0a3.4,3.4 0 1,0 -6.8,0`,fill:"none",stroke:"#b07f28","stroke-width":1.5},lagKnude); } });
+    if(!klassisk) e.p.forEach(x=>{ const r=frø(x), n=6; for(let i=0;i<n;i++){ const a=Math.PI*(1+r()), d=60+r()*34; laeg(e.x+pOff(e,x)+Math.cos(a)*d*1.05,yy+34+Math.sin(a)*d*0.8,r,gk[x]||"eg"); } }); });
+  Object.entries(blade).forEach(([f,d])=>el("path",{d:d.join(""),fill:f,opacity:.9},lagBlad));
+
+  // dem, vi endnu ikke ved hvor hører til
+  let ned2=klassisk?bund+60:S.jy+110;
+  if(S.udenfor.length){ const n=S.udenfor.length, kol=Math.min(n,8), rk=Math.ceil(n/kol), bw=Math.max(300,kol*(HB+14)+30), bh=rk*(HH+14)+54, sidste=raek[gs[gs.length-1]];
+    let bx=S.minX, by=bund-bh+10; if(Math.min(...sidste.map(e=>e.x-e.b/2))-40<bx+bw||bh>rkH[gs[gs.length-1]]+80){ by=ned2+20; bx=midt-bw/2; ned2=by+bh+40; }
+    el("rect",{x:bx,y:by,width:bw,height:bh,rx:20,fill:"#fffaf0",opacity:.85,stroke:"#b9a67c","stroke-width":2,"stroke-dasharray":"8 6"},lagBaand);
+    el("text",{x:bx+bw/2,y:by+28,"text-anchor":"middle","font-size":15,"font-weight":700,fill:"#5d5444","font-family":"Georgia,serif"},lagBaand).textContent="Ikke koblet på træet endnu";
+    S.udenfor.forEach((x,i)=>{ gk[x]="eg"; kort(x,bx+bw/2+((i%kol)-(Math.min(kol,n-Math.floor(i/kol)*kol)-1)/2)*(HB+14),by+42+Math.floor(i/kol)*(HH+14)); }); }
+  // overskrift
+  const aarene=Object.values(S.linjer).flatMap(l=>[l.fra,l.til]).filter(Boolean), stor=Math.max(64,Math.min(150,bredde/32));
+  el("text",{x:midt,y:-stor*1.25,"text-anchor":"middle","font-size":stor,"font-weight":700,fill:"#1f3b2c","font-family":"Georgia,'Iowan Old Style',serif"},lagKnude).textContent="Slægten "+((P()[rod].efternavn||"").trim()||navnId(rod));
+  el("text",{x:midt,y:-stor*0.6,"text-anchor":"middle","font-size":stor*0.42,fill:"#5d5444","font-family":"Georgia,serif"},lagKnude).textContent=`${Object.keys(S.g).length} personer · ${gs.length} generationer${aarene.length?` · ${Math.min(...aarene)} – ${Math.max(...aarene)}`:""}`;
+  verdenBoks={minX:minX-20,maxX:maxX+20,minY:-stor*2.4,maxY:ned2};
+  // generationer i venstre side
+  $("genLinje").innerHTML=gs.map(v=>`<button data-g="${v}"><b>${esc(genNavn(v,rod))}</b><span>${S.linjer[v].fra?(S.linjer[v].fra===S.linjer[v].til?S.linjer[v].fra:S.linjer[v].fra+"–"+S.linjer[v].til):S.linjer[v].antal+" personer"}</span></button>`).join("");
+  $("genLinje").querySelectorAll("button").forEach(b=>b.onclick=()=>visGeneration(+b.dataset.g));
+  // farverne
+  const navnGren={ff:S.far&&farMor(S.far)[0],fm:S.far&&farMor(S.far)[1],mf:S.mor&&farMor(S.mor)[0],mm:S.mor&&farMor(S.mor)[1],par:partnere(rod)[0]};
+  $("grenFarver").innerHTML=Object.entries(navnGren).filter(([k,x])=>x&&P()[x]).map(([k,x])=>`<button data-pid="${x}"><i style="background:${GRENFARVE[k][0]}"></i>${esc(slaegtsnavn(x))}</button>`).join("");
+  $("grenFarver").querySelectorAll("button").forEach(b=>b.onclick=()=>findISlaegt(b.dataset.pid));
+  anvendView();
+}
+// --- bevæg billedet blødt ---
+let flytNr=0;
+function flytTil(x,y,k){ const nr=++flytNr, fra={...view}, t0=performance.now(); const trin=t=>{ if(nr!==flytNr) return; const u=Math.min(1,(t-t0)/420), e=1-Math.pow(1-u,3);
+    view.k=fra.k*Math.pow(k/fra.k,e); const v=k===fra.k?e:(view.k-fra.k)/(k-fra.k); view.x=fra.x+(x-fra.x)*v; view.y=fra.y+(y-fra.y)*v; anvendView(); if(u<1) requestAnimationFrame(trin); }; requestAnimationFrame(trin); }
+function midtPaa(wx,wy,k){ const s=$("traeSvg"); flytTil(s.clientWidth/2-wx*k,(s.clientHeight+$("vaerktoej").offsetHeight)/2-wy*k,k); }
+function findISlaegt(pid){ if(!slaegt||!slaegt.pos[pid]) return false; const p=slaegt.pos[pid]; midtPaa(p.x,p.y,Math.max(0.8,Math.min(1.2,view.k)));
+  const n=document.querySelector('#verden .knude[data-pid="'+pid+'"]'); if(n){ n.classList.remove("fundet"); void n.getBoundingClientRect(); n.classList.add("fundet"); setTimeout(()=>n.classList.remove("fundet"),3200); } return true; }
+function visGeneration(v){ const s=$("traeSvg"), S=slaegt, W=s.clientWidth; const wx=(W/2-view.x)/view.k; const R=S.raek[v]; const k=Math.max(0.7,Math.min(1.1,view.k));
+  // nærmeste i den generation: helst en i lige linje
+  const kand=R.flatMap(e=>(e.stak||e.p)).map(x=>({x:S.pos[x].x,d:S.lige.has(x)?0:400})); const b=kand.sort((a,c)=>Math.abs(a.x-wx)+a.d-Math.abs(c.x-wx)-c.d)[0]; midtPaa(b.x,S.Y[v]+S.rkH[v]/2,k); }
+function placerGenerationer(){ const L=$("genLinje"); if(!L||!slaegt||!slaegt.Y) return; const H=$("traeVis").clientHeight, top=$("vaerktoej").offsetHeight+14;
+  const taet=view.k>0.35; // tæt på: skiltet står over kortene i stedet for oven i dem
+  L.querySelectorAll("button").forEach(b=>{ const v=+b.dataset.g, y=taet?view.y+(slaegt.Y[v]-14)*view.k-20:view.y+(slaegt.Y[v]+slaegt.rkH[v]/2)*view.k; b.style.transform=`translateY(${(y-17).toFixed(1)}px)`; b.style.visibility=y<top+8||y>H-$("grenFarver").offsetHeight-22?"hidden":""; }); }
+
 // --- flyt og zoom ---
-function anvendView(){ const g=$("verden"); if(g) g.setAttribute("transform",`translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`); }
+function anvendView(){ if(hele()) placerGenerationer(); const g=$("verden"); if(g) g.setAttribute("transform",`translate(${view.x.toFixed(1)},${view.y.toFixed(1)}) scale(${view.k.toFixed(4)})`); }
 function tilpas(fokusRod){
   const svg=$("traeSvg"); if(!svg||!verdenBoks) return; const W=svg.clientWidth||800, H=svg.clientHeight||600;
-  const b=verdenBoks, top=70; const bw=b.maxX-b.minX, bh=b.maxY-b.minY;
+  const b=verdenBoks, top=hele()?$("vaerktoej").offsetHeight+16:70; const bw=b.maxX-b.minX, bh=b.maxY-b.minY;
+  if(hele()){ // plads til generationerne i venstre side og farverne i bunden
+    const v=W<600?82:112, bu=$("grenFarver").offsetHeight+16; flytNr++; view.k=Math.max(0.03,Math.min(1,(W-v-6)/bw,(H-top-bu)/bh)); view.x=v+(W-v-6)/2-((b.minX+b.maxX)/2)*view.k; view.y=top+(H-top-bu)/2-((b.minY+b.maxY)/2)*view.k; anvendView();
+    if(view.k<0.3&&!ls.get("st_heleTip",0)){ ls.set("st_heleTip",1); toast("Tryk på træet eller på en generation for at komme tættere på",5000); } return; }
   let k=Math.min(W/bw, (H-top)/bh); k=Math.max(0.12,Math.min(1.25,k));
   view.k=k; view.x=W/2-((b.minX+b.maxX)/2)*k; view.y=top+(H-top)/2-((b.minY+b.maxY)/2)*k;
   if(fokusRod && k<0.42){ k=0.55; view.k=k; view.x=W/2; view.y=H-90-230*k; } // stort træ: start ved stammen
   anvendView(); }
 function zoom(f,cx,cy){ const svg=$("traeSvg"); const W=svg.clientWidth, H=svg.clientHeight; cx=cx==null?W/2:cx; cy=cy==null?H/2:cy;
-  const nk=Math.max(0.08,Math.min(3,view.k*f)); const f2=nk/view.k; view.x=cx-(cx-view.x)*f2; view.y=cy-(cy-view.y)*f2; view.k=nk; anvendView(); }
+  const nk=Math.max(hele()?0.03:0.08,Math.min(3,view.k*f)); flytNr++; const f2=nk/view.k; view.x=cx-(cx-view.x)*f2; view.y=cy-(cy-view.y)*f2; view.k=nk; anvendView(); }
 function bindTrae(){
   const svg=$("traeSvg");
   const pt=new Map(); let start=null, flyttet=false, pinch=null;
-  svg.addEventListener("pointerdown",e=>{ svg.setPointerCapture(e.pointerId); pt.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  svg.addEventListener("pointerdown",e=>{ flytNr++; svg.setPointerCapture(e.pointerId); pt.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pt.size===1){ start={x:e.clientX,y:e.clientY,vx:view.x,vy:view.y}; flyttet=false; }
     if(pt.size===2){ const [a,b]=[...pt.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:view.k,vx:view.x,vy:view.y,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2}; flyttet=true; } });
   svg.addEventListener("pointermove",e=>{ if(!pt.has(e.pointerId)) return; pt.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const r=svg.getBoundingClientRect();
-    if(pt.size===2&&pinch){ const [a,b]=[...pt.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); const nk=Math.max(0.08,Math.min(3,pinch.k*d/pinch.d));
+    if(pt.size===2&&pinch){ const [a,b]=[...pt.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); const nk=Math.max(hele()?0.03:0.08,Math.min(3,pinch.k*d/pinch.d));
       const cx=pinch.cx-r.left, cy=pinch.cy-r.top; const f=nk/pinch.k; view.k=nk; view.x=cx-(cx-pinch.vx)*f+((a.x+b.x)/2-pinch.cx); view.y=cy-(cy-pinch.vy)*f+((a.y+b.y)/2-pinch.cy); anvendView(); return; }
     if(start){ const dx=e.clientX-start.x, dy=e.clientY-start.y; if(Math.abs(dx)+Math.abs(dy)>6){ flyttet=true; svg.classList.add("traek"); }
       if(flyttet){ view.x=start.vx+dx; view.y=start.vy+dy; anvendView(); } } });
   const slut=e=>{ const var1=pt.size===1&&!flyttet; pt.delete(e.pointerId); if(pt.size<2) pinch=null;
     if(pt.size===0){ svg.classList.remove("traek");
       if(var1&&e.type==="pointerup"){ const m=document.elementFromPoint(e.clientX,e.clientY); const k=m&&m.closest(".knude,.knop");
-        if(k&&k.classList.contains("knude")) aabnPanel(k.dataset.pid);
+        const r=svg.getBoundingClientRect(), fx=e.clientX-r.left, fy=e.clientY-r.top;
+        if(hele()&&view.k<0.3) midtPaa((fx-view.x)/view.k,(fy-view.y)/view.k,0.8); // langt væk: gå tættere på først
+        else if(k&&k.classList.contains("knude")) aabnPanel(k.dataset.pid);
         else if(k) knopKlik(k.dataset.til,k.dataset.rolle); }
       start=null; }
     else if(pt.size===1){ const [a]=[...pt.values()]; start={x:a.x,y:a.y,vx:view.x,vy:view.y}; } };
   svg.addEventListener("pointerup",slut); svg.addEventListener("pointercancel",slut);
   svg.addEventListener("wheel",e=>{ e.preventDefault(); const r=svg.getBoundingClientRect(); zoom(Math.exp(-e.deltaY*(e.ctrlKey?0.01:0.0018)),e.clientX-r.left,e.clientY-r.top); },{passive:false});
-  $("zInd").onclick=()=>zoom(1.3); $("zUd").onclick=()=>zoom(1/1.3); $("zTilpas").onclick=()=>tilpas(false); $("zBillede").onclick=gemBillede;
+  $("zInd").onclick=()=>zoom(1.3); $("zUd").onclick=()=>zoom(1/1.3); $("zTilpas").onclick=()=>tilpas(false); $("zBillede").onclick=gemBillede; $("zMig").onclick=()=>findISlaegt(traeRod());
   $("vGen").oninput=e=>{ traeIndst.gen=+e.target.value; $("vGenTal").textContent=traeIndst.gen; gemTraeIndst(); visTrae(false); };
   document.querySelectorAll("#vMaade button").forEach(b=>b.onclick=()=>{ traeIndst.maade=b.dataset.v; gemTraeIndst(); visTrae(false); });
   document.querySelectorAll("#vStil button").forEach(b=>b.onclick=()=>{ traeIndst.stil=b.dataset.v; gemTraeIndst(); visTrae(false); });
   $("vRod").onclick=()=>vaelgPerson("Hvem skal træet starte fra?",pid=>{ traeIndst.rod=pid; gemTraeIndst(); gaaTil("#trae/"+pid); });
-  window.addEventListener("resize",()=>{ if(traeAktiv) anvendView(); });
+  let bredt=null; window.addEventListener("resize",()=>{ if(!traeAktiv||!$("traeVis")) return; const b=$("traeVis").clientWidth>$("traeVis").clientHeight; if(hele()&&bredt!==null&&b!==bredt&&traeRod()){ tegnSlaegt(traeRod()); tilpas(false); } else anvendView(); bredt=b; });
 }
 function knopKlik(til,rolle){
   const fs=fsFor(til,"slaegtning").filter(f=>f.rolle===rolle||(rolle!=="barn"&&f.rolle==="foraelder"));
@@ -597,16 +873,19 @@ function knopKlik(til,rolle){
 async function gemBillede(){
   const svg=$("traeSvg"); if(!svg||!verdenBoks) return;
   toast("Laver billedet …");
-  const b=verdenBoks, k=Math.min(2, 4000/Math.max(b.maxX-b.minX,b.maxY-b.minY));
+  const b=Object.assign({},verdenBoks); if(hele()) b.minX-=430; // plads til generationernes navne
+  const bb=b.maxX-b.minX, bh=b.maxY-b.minY, k=hele()?Math.min(2,8000/Math.max(bb,bh),Math.sqrt(16e6/(bb*bh))):Math.min(2,4000/Math.max(bb,bh)); // iPhone kan højst lave 16 mio. punkter
   const W=Math.round((b.maxX-b.minX)*k), H=Math.round((b.maxY-b.minY)*k);
   const kopi=svg.cloneNode(true); kopi.setAttribute("xmlns",NS); kopi.setAttribute("width",W); kopi.setAttribute("height",H); kopi.setAttribute("viewBox",`${b.minX} ${b.minY} ${b.maxX-b.minX} ${b.maxY-b.minY}`);
-  kopi.querySelector("#verden").removeAttribute("transform");
+  kopi.querySelector("#verden").removeAttribute("transform"); kopi.querySelectorAll(".fundet,.glod").forEach(x=>x.classList.remove("fundet","glod"));
   kopi.querySelectorAll("image").forEach(im=>{ if(!im.getAttribute("href")) im.remove(); });
   const baggrund=document.createElementNS(NS,"rect"); Object.entries({x:b.minX,y:b.minY,width:b.maxX-b.minX,height:b.maxY-b.minY,fill:traeIndst.stil==="klassisk"?"#f6f1e6":"#e6f0e3"}).forEach(([a,v])=>baggrund.setAttribute(a,v));
   kopi.insertBefore(baggrund,kopi.firstChild);
+  if(hele()) slaegt.gs.forEach(v=>{ const l=slaegt.linjer[v], y=slaegt.Y[v]+slaegt.rkH[v]/2, x=b.minX+40; const t=(s,dy,fs,fed,f)=>{ const e=el("text",{x,y:y+dy,"font-size":fs,"font-weight":fed?700:400,fill:f,"font-family":SERIF},kopi); e.textContent=s; };
+    t(genNavn(v,traeRod()).replace("Din generation",(P()[T.rod].fornavn||"").split(" ")[0]+" og søskende m.fl."),-4,34,true,"#1f3b2c"); if(l.fra) t(l.fra===l.til?l.fra:l.fra+" – "+l.til,34,28,false,"#6f6450"); });
   const data=new XMLSerializer().serializeToString(kopi);
   const img=new Image(); img.onload=()=>{ const c=document.createElement("canvas"); c.width=W; c.height=H; const cx=c.getContext("2d"); cx.drawImage(img,0,0);
-    c.toBlob(bl=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download="Stamtræ "+navnId(traeRod())+".png"; document.body.appendChild(a); a.click(); a.remove(); toast("Billedet er gemt"); },"image/png"); };
+    c.toBlob(bl=>{ const a=document.createElement("a"); a.href=URL.createObjectURL(bl); a.download=(hele()?"Hele slægten ":"Stamtræ ")+navnId(traeRod())+".png"; document.body.appendChild(a); a.click(); a.remove(); toast("Billedet er gemt"); },"image/png"); };
   img.onerror=()=>toast("Kunne ikke lave billedet");
   img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(data);
 }
@@ -920,9 +1199,10 @@ function tilfoejFund(r){
 
 // ======================================================================= PERSONPANEL
 let panelPid=null;
-function aabnPanel(pid){ panelPid=pid; visPanel(pid); $("panel").classList.add("aaben"); $("slor").classList.remove("hidden"); }
+let panelTid=0;
+function aabnPanel(pid){ panelPid=pid; panelTid=Date.now(); visPanel(pid); $("panel").classList.add("aaben"); $("slor").classList.remove("hidden"); }
 function lukPanel(){ panelPid=null; $("panel").classList.remove("aaben"); $("slor").classList.add("hidden"); }
-$("slor").onclick=lukPanel;
+$("slor").onclick=()=>{ if(Date.now()-panelTid>400) lukPanel(); }; // et tryk på en person må ikke lukke panelet igen med det samme
 function chips(ids,rel,til){ return ids.map(x=>`<span class="chip" data-pid="${x}">${avatarHtml(x)}${esc(navnId(x))}<span class="muted" style="font-size:11.5px">${esc(aarTekst(P()[x]))}</span>${retFamilie?`<span class="x" data-fjern="${x}" title="Fjern båndet">×</span>`:''}</span>`).join(""); }
 let retFamilie=false;
 function visPanel(pid){
@@ -932,8 +1212,7 @@ function visPanel(pid){
   const liv=[["🍼","Født",p.foedt],["💧","Døbt",p.doebt],["✝︎","Død",p.doed],["⚱︎","Begravet",p.begravet]].filter(x=>x[2]);
   const part=partnere(pid);
   const eks=p.eksterne||{};
-  $("panel").innerHTML=`<button class="luk" id="pLuk">✕</button>
-    <div class="panelTop">${avatarHtml(pid,"stor")}<div style="min-width:0"><h2 style="font-size:21px">${esc(navn(p))}</h2>
+  $("panel").innerHTML=`<div class="panelTop" style="padding-right:50px"><button class="luk" id="pLuk">✕</button>${avatarHtml(pid,"stor")}<div style="min-width:0"><h2 style="font-size:21px">${esc(navn(p))}</h2>
       <div class="muted" style="font-size:14px">${esc(aarTekst(p))}${p.lever===true?' · lever':''}</div>${p.erhverv?`<div style="font-size:13.5px">${esc(p.erhverv)}</div>`:''}
       ${pid===T.rod?'<span class="maerke">⭐ Det er mig</span>':''}</div></div>
     <div class="panelIndhold">
@@ -958,13 +1237,14 @@ function visPanel(pid){
     </div>`;
   const pn=$("panel");
   $("pLuk").onclick=lukPanel;
-  pn.querySelectorAll(".chip[data-pid]").forEach(c=>c.onclick=e=>{ if(e.target.dataset.fjern) return; aabnPanel(c.dataset.pid); });
+  pn.querySelectorAll(".chip[data-pid]").forEach(c=>c.onclick=e=>{ if(e.target.dataset.fjern) return; if(traeAktiv&&rute.navn==="trae"&&hele()) findISlaegt(c.dataset.pid); aabnPanel(c.dataset.pid); });
   pn.querySelectorAll("[data-fjern]").forEach(x=>x.onclick=async e=>{ e.stopPropagation(); if(!confirm("Fjern båndet mellem "+navn(p)+" og "+navnId(x.dataset.fjern)+"? Personerne bliver i træet.")) return;
     try{ await post("/relation",{a:pid,b:x.dataset.fjern,handling:"fjern"}); await opdater(true); }catch(er){ toast(er.message); } });
   pn.querySelectorAll("[data-afkobl]").forEach(b=>b.onclick=()=>afkobl(pid,b.dataset.afkobl));
   pn.querySelectorAll("[data-tilf]").forEach(c=>c.onclick=()=>tilfoejSlaegtning(pid,c.dataset.tilf));
   pn.querySelectorAll("[data-h]").forEach(b=>b.onclick=async()=>{ const h=b.dataset.h;
     if(h==="ret") redigerPerson(pid,{});
+    else if(h==="trae"&&hele()){ lukPanel(); if(rute.navn==="trae"&&traeAktiv&&findISlaegt(pid)) return; findEfter=pid; gaaTil("#trae"); }
     else if(h==="trae"){ lukPanel(); traeIndst.rod=pid; gemTraeIndst(); gaaTil("#trae/"+pid); }
     else if(h==="foto") vaelgFoto(pid);
     else if(h==="retFam"){ retFamilie=!retFamilie; visPanel(pid); }
@@ -1140,7 +1420,7 @@ sIn.addEventListener("input",()=>{ const q=sIn.value.trim().toLowerCase(); if(!q
   sRes.innerHTML+=`<button data-overalt="1"><span style="font-size:20px;width:40px;text-align:center">🔎</span><span><b>Søg overalt</b><br><span class="muted">efter »${esc(sIn.value.trim())}«</span></span></button>`;
   sRes.querySelector("[data-overalt]").onclick=()=>{ const t=sIn.value.trim(); sRes.classList.add("hidden"); sIn.value=""; sIn.blur(); soegOveralt(t); };
   sRes.classList.remove("hidden");
-  sRes.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>{ sRes.classList.add("hidden"); sIn.value=""; aabnPanel(b.dataset.pid); }); });
+  sRes.querySelectorAll("[data-pid]").forEach(b=>b.onclick=()=>{ sRes.classList.add("hidden"); sIn.value=""; if(traeAktiv&&rute.navn==="trae"&&hele()) findISlaegt(b.dataset.pid); aabnPanel(b.dataset.pid); }); });
 sIn.addEventListener("keydown",e=>{ if(e.key==="Enter"&&sIn.value.trim()){ const f=sRes.querySelector("button"); if(f&&!sRes.classList.contains("hidden")) f.click(); } });
 document.addEventListener("click",e=>{ if(!e.target.closest(".soeg")) sRes.classList.add("hidden"); });
 $("indstKnap").onclick=()=>aabnIndst();

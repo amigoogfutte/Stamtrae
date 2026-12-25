@@ -5,6 +5,7 @@ Programmet søger selv efter dine aner på nettet og lægger alt, hvad det finde
 
 ## Træet
 
+- **🌍 Hele slægten**: alle i træet på én gang, fra de ældste øverst til de yngste nederst, med søskende, ægtefæller, onkler, tanter, fætre og kusiner. Generationerne står i venstre side med årstal, og hver gren af slægten har sin egen farve. Tryk på en generation, en farve eller et sted i træet for at komme tættere på. **⭐** finder dig selv igen, og **⤢** viser det hele. Dem, der endnu ikke er koblet på nogen, står i en boks for sig.
 - **🌳 Aner**: dig ved stammen og forældre, bedsteforældre osv. opad i grenene. Grenene bliver tykkere, jo flere aner de bærer.
 - **🌿 Efterkommere**: vælg en ane som stamme og se alle efterkommerne.
 - **Klassisk**: en almindelig stamtavle med kasser, god til at printe.
