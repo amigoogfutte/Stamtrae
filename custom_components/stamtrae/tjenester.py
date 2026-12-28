@@ -2,6 +2,7 @@
 
 - stamtrae.hent:    hele træet i kort form (navne, årstal, noter og bånd) og de forslag, der venter
 - stamtrae.afkobl:  fjern en forkert kobling til en kilde, og de personer der kom med den
+- stamtrae.slet:    slet personer, der ikke hører til i træet. Der gemmes en kopi af træet først
 - stamtrae.afvis:   afvis forslag, der venter på godkendelse. Der gemmes en kopi af træet først
 - stamtrae.steder:  hvor stederne i træet ligger (til kortet)
 - stamtrae.tilfoej: nye personer, bånd og rettelser. Alt tjekkes først, og der gemmes en kopi af træet, så det kan fortrydes.
@@ -38,6 +39,7 @@ TILFOEJ = vol.Schema({
 })
 
 AFKOBL = vol.Schema({vol.Required("id"): str, vol.Required("kilde"): str, vol.Optional("slet", default=list): [str], vol.Optional("kun_vis", default=False): bool})
+SLET = vol.Schema({vol.Required("ids"): vol.All([str], vol.Length(min=1))})
 AFVIS = vol.Schema({vol.Required("ids"): vol.All([str], vol.Length(min=1))})
 
 
@@ -56,7 +58,7 @@ def registrer(hass: HomeAssistant, app: App) -> None:
         ud = {}
         for pid, p in t.personer.items():
             far, mor = t.far_mor(pid)
-            d = {k: p[k] for k in ("fornavn", "efternavn", "koen", "foedt", "doed", "lever", "erhverv", "noter", "kilder", "eksterne") if p.get(k) not in (None, "", {})}
+            d = {k: p[k] for k in ("fornavn", "efternavn", "koen", "foedt", "doebt", "doed", "begravet", "lever", "erhverv", "noter", "kilder", "eksterne") if p.get(k) not in (None, "", {})}
             d.update({k: v for k, v in (("far", far), ("mor", mor), ("partnere", t.partnere(pid)), ("boern", t.boern(pid)),
                                         ("soeskende", t.soeskende(pid))) if v})
             ud[pid] = d
@@ -142,6 +144,20 @@ def registrer(hass: HomeAssistant, app: App) -> None:
             await app.gem()
         return {"slettet": {x: navne[x] for x in call.data["slet"]}, "kopi": kopi, "ver": t.ver}
 
+    async def _slet(call: ServiceCall) -> dict:
+        af = await _bruger(call)
+        t, ids = app.trae, list(dict.fromkeys(call.data["ids"]))
+        async with app.laas:
+            if ukendt := [x for x in ids if x not in t.personer]:
+                raise ServiceValidationError(f"Kender ikke {', '.join(ukendt)}")
+            navne = {x: f"{t.personer[x].get('fornavn', '')} {t.personer[x].get('efternavn', '')}".strip() for x in ids}
+            kopi = await hass.async_add_executor_job(t.kopi, "foer-slet")
+            for x in ids:
+                t.slet_person(x)
+                t.log_tilfoej(af, f"Slettede {navne[x]}")
+            await app.gem()
+        return {"slettet": navne, "personer": len(t.personer), "kopi": kopi, "ver": t.ver}
+
     async def _afvis(call: ServiceCall) -> dict:
         af = await _bruger(call)
         t, ids = app.trae, list(dict.fromkeys(call.data["ids"]))
@@ -163,6 +179,7 @@ def registrer(hass: HomeAssistant, app: App) -> None:
                 "koerer": app.steder.koerer, "mangler": len(app.steder.mangler(app.trae)), "fejl": app.steder.fejl}
 
     hass.services.async_register(DOMAIN, "steder", _steder, schema=vol.Schema({vol.Optional("slaa_op", default=False): bool}), supports_response=SupportsResponse.ONLY)
+    hass.services.async_register(DOMAIN, "slet", _slet, schema=SLET, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "afvis", _afvis, schema=AFVIS, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "afkobl", _afkobl, schema=AFKOBL, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "hent", _hent, schema=vol.Schema({}), supports_response=SupportsResponse.ONLY)

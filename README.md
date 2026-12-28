@@ -102,6 +102,7 @@ Til automationer og til hjælp udefra. De kræver en administrator.
 - `stamtrae.hent` giver alle personer i kort form med navne, årstal, noter og bånd.
 - `stamtrae.afkobl` fjerner en forkert kobling til en kilde og de personer, der kom med den. Med `kun_vis` ses de først.
 - `stamtrae.tilfoej` lægger nye personer, bånd og rettelser ind. Alt tjekkes først, og der gemmes en kopi af træet, som kan gendannes under ⚙️.
+- `stamtrae.slet` sletter personer, der ikke hører til i træet. Der gemmes en kopi af træet først.
 - `stamtrae.afvis` afviser forslag ud fra deres id. Træet bliver ikke ændret.
 - `stamtrae.steder` viser, hvor stederne fra træet ligger på kortet, og kan slå dem op, der mangler.
 

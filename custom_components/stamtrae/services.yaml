@@ -56,6 +56,16 @@ afkobl:
       name: Vis kun
       selector:
         boolean:
+slet:
+  name: Slet personer
+  description: Sletter personer, der ikke hører til i træet, og båndene til dem. Der gemmes en kopi af træet først. Kun for administratorer.
+  fields:
+    ids:
+      name: Personer
+      description: "Liste med id på de personer, der skal slettes (se dem med Hent træet)."
+      required: true
+      selector:
+        object:
 afvis:
   name: Afvis forslag
   description: Afviser forslag, der venter på godkendelse, så de ikke kommer igen. Der gemmes en kopi af træet først. Kun for administratorer.
