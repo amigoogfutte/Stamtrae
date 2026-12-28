@@ -56,3 +56,13 @@ afkobl:
       name: Vis kun
       selector:
         boolean:
+afvis:
+  name: Afvis forslag
+  description: Afviser forslag, der venter på godkendelse, så de ikke kommer igen. Der gemmes en kopi af træet først. Kun for administratorer.
+  fields:
+    ids:
+      name: Forslag
+      description: "Liste med id på de forslag, der skal afvises (se dem med Hent træet)."
+      required: true
+      selector:
+        object:

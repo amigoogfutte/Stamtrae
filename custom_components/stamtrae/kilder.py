@@ -28,7 +28,7 @@ from .const import (AVISER_API, AVISER_SIDE, GENTJEK_DAGE, GREN_GENERATIONER, LE
                     WIKIPEDIA_API, WIKITREE_API, WIKITREE_APP_ID)
 from .data import Trae
 from .folketaelling import Folketaellinger
-from .hjaelp import aar, alder_passer_ikke, almindeligt_navn, genkend, kilden_tvivler, navn_lighed, norm_dato, norm_navn, score_match, sted_ord, varianter
+from .hjaelp import aar, alder_passer_ikke, almindeligt_navn, genkend, ikke_samme, kilden_tvivler, navn_lighed, norm_dato, norm_navn, score_match, sted_ord, varianter
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -351,7 +351,7 @@ def _omtale(besk: dict, tekst: str, basis: int) -> tuple[int, list[str], str]:
         grunde.append("stedet nævnes også")
     for felt, ord_ in (("foedt", "fødselsåret"), ("doed", "dødsåret")):
         y = aar((besk.get(felt) or {}).get("dato"))
-        if y and re.search(rf"\b{y}\b", tekst[max(0, a - 250):b + 250]):
+        if y and re.search(rf"\b{y}\b", tekst[max(0, a - 20):b + 60]):  # lige ved navnet, ellers er det tit en andens årstal
             point += 20
             grunde.append(f"{ord_} {y} nævnes")
     erh = norm_navn((besk.get("erhverv") or "").split(",")[0])
@@ -609,8 +609,13 @@ class Udforsker:
         return nye
 
     # ---------------------------------------------------------------- match: er det samme person?
-    def _match_forslag(self, pid: str, kandidat: dict, kilde: dict, score: int, grunde: list, min_score: int, familie: dict | None = None) -> int:
+    def _match_forslag(self, pid: str, kandidat: dict, kilde: dict, score: int, grunde: list, min_score: int, familie: dict | None = None, slaegt: dict | None = None) -> int:
         if score < min_score or pid not in self.trae.personer:
+            return 0
+        mine = self.trae.familie(pid)
+        point, _, sikre = familie_passer(mine, slaegt) if slaegt else (0, [], 0)
+        if fejl := ikke_samme({**self.trae.beskriv(pid), "kendte": self.trae.kendte_steder(pid)}, kandidat, mine, _wt_familie(slaegt) if slaegt else None, sikre, point):
+            _LOGGER.debug("Stamtræ: %s %s på %s er sorteret fra: %s", kandidat.get("fornavn"), kandidat.get("efternavn"), kilde["navn"], fejl)
             return 0
         # er kandidaten allerede en anden person i træet, så spring over
         if self.trae.find_ekstern(kilde["navn"].lower(), kilde["id"]):
@@ -626,10 +631,11 @@ class Udforsker:
         vurderet.sort(key=lambda x: -x[0])
         nye = 0
         for score, grunde, kand, navn in vurderet[:5]:
-            kort = None
+            kort = slaegt = None
             if score >= min(min_score, 50):  # er det også den samme familie?
-                score, grunde, kort = self._med_familie(pid, kand, await wt_slaegt(op, navn))
-            nye += self._match_forslag(pid, kand, wt_kilde(navn), score, grunde, min_score, kort)
+                slaegt = await wt_slaegt(op, navn)
+                score, grunde, kort = self._med_familie(pid, kand, slaegt)
+            nye += self._match_forslag(pid, kand, wt_kilde(navn), score, grunde, min_score, kort, slaegt)
         return nye
 
     def _med_familie(self, pid: str, kand: dict, p: dict) -> tuple[int, list[str], dict]:

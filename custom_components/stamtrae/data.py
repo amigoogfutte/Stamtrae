@@ -271,6 +271,14 @@ class Trae:
                 "skoen": None if aar(foedt.get("dato")) else self.skoennet_aar(pid), "erhverv": p.get("erhverv", ""),
                 "steder": [x for x in dict.fromkeys((p.get(k) or {}).get("sted", "") for k in HAENDELSE) if x]}
 
+    def kendte_steder(self, pid: str) -> list[str]:
+        """Steder hvor personen og den nærmeste familie vides at have været: fødesteder, dødssteder og sognene i deres kilder."""
+        ud = []
+        for x in dict.fromkeys([pid, *self.foraeldre(pid), *self.partnere(pid), *self.boern(pid), *self.soeskende(pid)]):
+            p = self.personer.get(x) or {}
+            ud += [(p.get(k) or {}).get("sted", "") for k in HAENDELSE] + [k.get("navn", "") for k in p.get("kilder") or []]
+        return [x for x in dict.fromkeys(ud) if x]
+
     def familie(self, pid: str) -> list[dict]:
         """Den nærmeste familie med navn, fødselsår og rolle – bruges til at genkende en husstand."""
         ud = []

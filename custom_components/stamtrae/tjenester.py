@@ -2,6 +2,7 @@
 
 - stamtrae.hent:    hele træet i kort form (navne, årstal, noter og bånd) og de forslag, der venter
 - stamtrae.afkobl:  fjern en forkert kobling til en kilde, og de personer der kom med den
+- stamtrae.afvis:   afvis forslag, der venter på godkendelse. Der gemmes en kopi af træet først
 - stamtrae.tilfoej: nye personer, bånd og rettelser. Alt tjekkes først, og der gemmes en kopi af træet, så det kan fortrydes.
 """
 
@@ -36,6 +37,7 @@ TILFOEJ = vol.Schema({
 })
 
 AFKOBL = vol.Schema({vol.Required("id"): str, vol.Required("kilde"): str, vol.Optional("slet", default=list): [str], vol.Optional("kun_vis", default=False): bool})
+AFVIS = vol.Schema({vol.Required("ids"): vol.All([str], vol.Length(min=1))})
 
 
 def registrer(hass: HomeAssistant, app: App) -> None:
@@ -138,6 +140,19 @@ def registrer(hass: HomeAssistant, app: App) -> None:
             await app.gem()
         return {"slettet": {x: navne[x] for x in call.data["slet"]}, "kopi": kopi, "ver": t.ver}
 
+    async def _afvis(call: ServiceCall) -> dict:
+        af = await _bruger(call)
+        t, ids = app.trae, list(dict.fromkeys(call.data["ids"]))
+        async with app.laas:
+            venter = {f["id"] for f in t.afventer()}
+            if ukendt := [x for x in ids if x not in venter]:
+                raise ServiceValidationError(f"Venter ikke på godkendelse: {', '.join(ukendt)}")
+            kopi = await hass.async_add_executor_job(t.kopi, "foer-afvis")
+            antal = sum(t.afvis(x, af) for x in ids)
+            await app.gem()
+        return {"afvist": antal, "venter": len(t.afventer()), "kopi": kopi, "ver": t.ver}
+
+    hass.services.async_register(DOMAIN, "afvis", _afvis, schema=AFVIS, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "afkobl", _afkobl, schema=AFKOBL, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "hent", _hent, schema=vol.Schema({}), supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, "tilfoej", _tilfoej, schema=TILFOEJ, supports_response=SupportsResponse.OPTIONAL)

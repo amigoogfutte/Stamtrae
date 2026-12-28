@@ -276,6 +276,8 @@ def genkend(m: dict, d: dict, rolle: str) -> int:
     a, b = aar(m.get("foedt")), aar((d.get("foedt") or {}).get("dato"))
     if a and b and abs(a - b) > 3:
         return 0
+    if rolle == "barn" and patronym(m.get("efternavn", "")) and patronym(d.get("efternavn", "")) and patronym(m["efternavn"]) != patronym(d["efternavn"]):
+        return 1  # Ane Christensdatter er ikke Ane Rasmusdatter, selv om årstallet passer
     sjaeldent_efternavn = False
     if rolle != "barn" and m.get("efternavn") and d.get("efternavn"):
         deres = [d["efternavn"], *(d.get("andre") or [])]
@@ -427,6 +429,85 @@ def score_match(mine: dict, deres: dict) -> tuple[int, list[str]]:
         point -= 12
         grunde.append("⚠ almindeligt navn – tjek godt efter")
     return max(0, min(100, round(point))), grunde
+
+
+_AMTER = {norm_navn(x) for x in ("bornholm", "frederiksborg", "haderslev", "hjørring", "holbæk", "københavn", "maribo", "odense", "præstø", "randers", "ribe", "ringkøbing", "roskilde",
+                                 "skanderborg", "sorø", "svendborg", "sønderborg", "thisted", "tønder", "vejle", "viborg", "åbenrå", "ålborg", "aalborg", "århus", "aarhus")}
+_STED_ALMENE = {norm_navn(x) for x in ("mark", "gade", "vej", "mølle", "gård", "gårde", "hus", "huse", "store", "lille", "nørre", "sønder", "vester", "øster", "gammel", "ny", "nye", "kirkegård",
+                                       "under", "over", "sankt", "skov", "strand", "hede", "norge", "norway", "sverige", "sweden", "tyskland", "germany", "usa", "states", "united",
+                                       "folketælling", "kirkebog", "fødte", "døde", "viede", "konfirmerede", "mænd", "kvinder", "drenge", "piger", "opslag", "side", "foto", "fødselsdato",
+                                       "vielsesdato", "sandsynligvis", "forældre", "faddere", "findgravsted", "gravsten", "dødsattest", "skifte")}
+
+
+def sogne_ord(sted: str) -> set[str]:
+    """Ordene for sogn, by og gård i et stednavn. Amt, herred og land tæller ikke med: at to er fra samme amt, siger ikke noget."""
+    dele = [x.strip() for x in re.split(r"[,/()]", sted or "") if x.strip()]
+    ud: set[str] = set()
+    for i, d in enumerate(dele):
+        if i and (norm_navn(d) in _AMTER or re.search(r"\b(amt|herred|county|region)\b", d, re.I)):
+            continue
+        ud |= {x for x in sted_ord(d) if not re.search(r"\d", x)}
+    return ud - _STED_ALMENE
+
+
+def _samme_navn(m: dict, d: dict) -> bool:
+    """Kan de to være samme person efter navnet? Kvinder kan stå med mandens navn, så kun to forskellige -datter-navne tæller imod."""
+    if navn_lighed(m.get("fornavn", ""), d.get("fornavn", "")) < 0.75:
+        return False
+    a, b = m.get("efternavn") or "", [x for x in [d.get("efternavn") or "", *(d.get("andre") or [])] if x]
+    if not a or not b or max(navn_lighed(a, x) for x in b) >= 0.75:
+        return True
+    return d.get("koen") == "K" and not (a.lower().endswith("datter") and all(x.lower().endswith("datter") for x in b))
+
+
+def _naesten_samme_dag(a: str, b: str) -> bool:
+    """To datoer der kan være den samme, skrevet forkert af: 12. og 21. maj, 5. marts og 5. maj, eller samme dag året efter."""
+    return (a[:4] == b[:4] and (a[5:7] == b[5:7] or a[8:] == b[8:])) or (a[5:] == b[5:] and abs(int(a[:4]) - int(b[:4])) <= 2)
+
+
+def ikke_samme(mine: dict, deres: dict, familie: list[dict] | None = None, deres_familie: dict[str, list[dict]] | None = None, sikre: int = 0, point: int = 0) -> str:
+    """Er et fund ikke værd at lægge til godkendelse? Returnerer grunden, eller '' hvis det skal med.
+
+    Navn og årstal er ikke nok, for så mange hed det samme. Der må ikke være noget, der taler klart imod, og der skal være mindst én ting mere, der taler for:
+    den præcise dag, et sted, familien eller et sjældent efternavn. mine kan have kendte (steder og kilder, familien vides at have været).
+    familie er som Trae.familie, deres_familie er {partner, barn, foraelder}. sikre og point kommer fra sammenligningen af familierne."""
+    for felt in ("foedt", "doed"):
+        a, b = (_fuld((x.get(felt) or {}).get("dato")) for x in (mine, deres))
+        if a and a == b:
+            return ""
+    if sikre >= 2:
+        return ""
+    for felt, tekst in (("foedt", "en anden fødselsdag"), ("doed", "en anden dødsdag")):
+        a, b = (_fuld((x.get(felt) or {}).get("dato")) for x in (mine, deres))
+        if a and b and not _naesten_samme_dag(a, b):
+            return tekst
+    if point < 0:
+        return "en anden familie"
+    fam, df = familie or [], deres_familie or {}
+    ens = []
+    for rolle, koen, tekst in (("faderen", "M", "en anden far"), ("moderen", "K", "en anden mor")):
+        m, d = [x for x in fam if x["rolle"] == rolle], [x for x in df.get("foraelder", []) if x.get("koen") == koen]
+        if m and d:
+            if not _samme_navn(m[0], d[0]):
+                return tekst
+            ens.append(rolle)
+    m, d = [x for x in fam if x["rolle"] in ("manden", "hustruen", "ægtefællen")], df.get("partner", [])
+    if m and d and not any(_samme_navn(x, y) for x in m for y in d):
+        return "en anden ægtefælle"
+    if sikre or len(ens) == 2:
+        return ""
+    na, nb = ([kanon(x) for x in re.sub(r'"[^"]*"', " ", y.get("fornavn") or "").split()] for y in (mine, deres))
+    ligner = lambda x, liste: any(x == z or navn_lighed(x, z) >= 0.85 for z in liste)  # noqa: E731
+    if any(not ligner(x, nb) for x in na) and any(not ligner(x, na) for x in nb):
+        return "andre fornavne"
+    kendte = set().union(*(sogne_ord(x) for x in [(mine.get("foedt") or {}).get("sted", ""), (mine.get("doed") or {}).get("sted", ""), *(mine.get("kendte") or [])]))
+    andre = sogne_ord((deres.get("foedt") or {}).get("sted", "")) | sogne_ord((deres.get("doed") or {}).get("sted", ""))
+    if kendte & andre:
+        return ""
+    egne = [x for x in (mine.get("efternavn") or "").split() if not patronym(x) and len(x) > 2]
+    if any(navn_lighed(x, y) >= 0.85 for x in egne for y in " ".join([deres.get("efternavn") or "", *(deres.get("andre") or [])]).split()):
+        return ""
+    return "kun navn og årstal passer"
 
 
 def alder_passer_ikke(foraelder: dict, barn: dict, rolle: str = "") -> str:

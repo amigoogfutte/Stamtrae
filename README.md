@@ -59,6 +59,8 @@ Ved hver person og hver søgning er der knapper til **Link-Lives, FamilySearch, 
 
 For at undgå det sammenlignes et fund på WikiTree med den familie, du kender. Er børnene nogle andre, falder sikkerheden, og kan alderen ikke passe (fx en mor på 9 år), står der en advarsel. Et enkelt almindeligt fornavn, der går igen (fx barnet Rasmus), tæller næsten ikke. På kortet under ✅ Godkend står **ægtefælle, børn og forældre side om side** for dit træ og WikiTree, så du selv kan se, om det er den samme familie. Dem, der passer, har et ✓.
 
+Navn og årstal alene er ikke nok til at komme i køen. Et fund bliver sorteret fra, hvis fødselsdagen, faren, moren, ægtefællen eller fornavnene er nogle andre, eller hvis intet andet end navn og årstal passer. Der skal være mindst én ting mere, fx den præcise dag, sognet, familien eller et sjældent efternavn. Søger du selv på en person, ser du stadig alle fund.
+
 ## Godkend
 
 - Se forslagene side om side med det, der allerede står i træet. Nye oplysninger er grønne, og uenigheder er orange.
