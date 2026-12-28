@@ -4,7 +4,8 @@ Der sendes kun stednavne, aldrig navne på personer, og højst ét opslag i seku
 så hvert sted kun slås op én gang. Der søges først, når nogen åbner kortet.
 
 Mange sogne hedder det samme (der er tre Horne i Danmark). Derfor gemmes alle kandidater, og den vælges, der ligger nærmest de steder,
-hvor familien ellers har været. Det kan rettes på kortet.
+hvor familien ellers har været. Et stort sted går forud for et lille, og »Rynkeby«, »Rynkeby sogn« og »Rynkeby Kirke« placeres samlet.
+Det kan rettes på kortet.
 """
 
 from __future__ import annotations
@@ -31,6 +32,10 @@ _LANDE = {"sverige": "se", "norge": "no", "tyskland": "de", "slesvig": "de", "ho
           "usa": "us", "amerika": "us", "canada": "ca", "australien": "au", "new zealand": "nz", "grønland": "gl", "færøerne": "fo", "island": "is", "israel": "il", "frankrig": "fr"}
 _EGNE = {"salling", "hindsholm", "fyn", "sjælland", "jylland", "samsø", "langeland", "lolland", "falster", "møn", "ærø", "bornholm", "thy", "mors", "himmerland", "vendsyssel", "djursland"}
 _STOEJ = re.compile(r"\b(sogn|sogns|amt|herred|købstad|landsogn|kommune|by|danmark|denmark|hospital|fattiggård)\b", re.I)
+_KIRKE = re.compile(r"\s(mark|kirke|kirkegård|gl\.? kirkegård|ny kirkegård)$", re.I)
+_IKKE_STEDER = {"hjemmedøbt", "hjemme", "døbt hjemme", "ukendt", "borgerligt", "udlandet"}
+_ANDRE_NAVNE = {"diernisse": "diernæs"}  # byer, OpenStreetMap ikke kender: brug sognet
+UDGAVE = 2  # hæves, når alle steder skal slås op igen
 _ORDENTLIG = ("place", "boundary", "building", "highway", "landuse", "natural", "amenity", "historic", "man_made", "tourism")
 
 
@@ -40,8 +45,8 @@ def noegle(sted: str) -> str:
 
 def soegeord(sted: str) -> tuple[list[str], str]:
     """De søgninger der skal prøves for et sted, den mest præcise først, og landet."""
-    dele = [" ".join(_STOEJ.sub(" ", x).split()) for x in sted.split(",")]
-    dele = [x for x in dele if x]
+    dele = [" ".join(_STOEJ.sub(" ", x).split()) for x in re.sub(r"\([^)]*\)", " ", sted).split(",")]
+    dele = [x for x in dele if x and x.lower() not in _IKKE_STEDER]
     land = "dk"
     if dele and dele[-1].lower() in _LANDE:
         land = _LANDE[dele.pop().lower()]
@@ -54,9 +59,20 @@ def soegeord(sted: str) -> tuple[list[str], str]:
         ud.append(", ".join(dele[i:]))
         if len(dele) - i == 2:
             ud.append(dele[i])
-    if len(dele) == 1 and re.search(r"\smark$", dele[0], re.I):
-        ud.append(re.sub(r"\s+mark$", "", dele[0], flags=re.I))
+    if len(dele) == 1 and _KIRKE.search(dele[0]):  # en kirkegård, der ikke er på kortet: brug sognet
+        ud.append(_KIRKE.sub("", dele[0]))
+    ud.extend(_ANDRE_NAVNE[x.lower()] for x in list(ud) if x.lower() in _ANDRE_NAVNE)
     return list(dict.fromkeys(ud)), land
+
+
+def _stamme(n: str) -> str:
+    """»rynkeby sogn« og »rynkeby kirke« → »rynkeby«"""
+    return _KIRKE.sub("", " ".join(_STOEJ.sub(" ", n.split(",")[0]).split()))
+
+
+def _fjern(km: float) -> float:
+    """0 for lige ved siden af, og tæt på 1 langt væk. 20 eller 60 km gør en forskel; 200 eller 240 km gør ikke."""
+    return km / (km + 40)
 
 
 def afstand(a: tuple | list, b: tuple | list) -> float:
@@ -76,10 +92,10 @@ class Steder:
 
     def load(self) -> None:
         d = laes_json(self.fil, {})
-        self.kand, self.valgt = d.get("kand", {}), d.get("valgt", {})
+        self.kand, self.valgt = d.get("kand", {}) if d.get("udgave") == UDGAVE else {}, d.get("valgt", {})
 
     def gem(self) -> None:
-        skriv_json(self.fil, {"kand": self.kand, "valgt": self.valgt})
+        skriv_json(self.fil, {"udgave": UDGAVE, "kand": self.kand, "valgt": self.valgt})
 
     @staticmethod
     def i_traeet(trae: Trae) -> dict[str, list[tuple[str, str]]]:
@@ -92,6 +108,8 @@ class Steder:
         for f in trae.familier.values():
             if s := ((f.get("gift") or {}).get("sted") or "").strip():
                 ud.setdefault(noegle(s), []).extend((x, "gift") for x in f.get("partnere", []) if x in trae.personer)
+        for n in _IKKE_STEDER & ud.keys():
+            del ud[n]
         return ud
 
     def mangler(self, trae: Trae) -> list[str]:
@@ -138,7 +156,7 @@ class Steder:
             bedst = [x for x in slags if x[1] == "place"] or slags  # en by frem for et stoppested
             bedst = [x for x in bedst if noegle(str(x[0].get("display_name", "")).split(",")[0]) == foerste] or bedst  # Håstrup frem for Hastrup
             for x, _ in bedst:
-                p = [round(float(x["lat"]), 5), round(float(x["lon"]), 5), str(x.get("display_name", ""))[:140], q != ord_[0]]
+                p = [round(float(x["lat"]), 5), round(float(x["lon"]), 5), str(x.get("display_name", ""))[:140], q != ord_[0], round(float(x.get("importance") or 0), 3)]
                 if all(afstand(p, y) > 4 for y in ud):  # samme by findes ofte både som punkt og område
                     ud.append(p)
             if ud:
@@ -160,19 +178,26 @@ class Steder:
                 hos.setdefault(pid, set()).add(n)
         faste = [plads[n] for n in plads for _ in brug[n]]
         midt = [median(x[0] for x in faste), median(x[1] for x in faste)] if faste else None
+        slaegtning: dict[str, list[str]] = {}
+        for n in brug:
+            slaegtning.setdefault(_stamme(n), []).append(n)
+        sikre = set(plads)
         for _ in range(3):  # et sted kan hjælpe med at placere det næste
             for n, l in brug.items():
                 k = self.kand.get(n) or []
                 if n in self.valgt or len(k) < 2:
                     continue
+                anker = [plads[m] for m in slaegtning[_stamme(n)] if m in sikre]
+                if ved := [x for x in k if any(afstand(x, y) < 6 for y in anker)]:
+                    plads[n] = ved[0]
+                    continue
+                l = [x for m in slaegtning[_stamme(n)] for x in brug[m]]
                 naer = [plads[m] for pid in {x[0] for x in l} for y in (pid, *trae.foraeldre(pid), *trae.partnere(pid), *trae.boern(pid), *trae.soeskende(pid))
-                        for m in hos.get(y, ()) if m != n and m in plads]
-                if naer:
-                    plads[n] = min(k, key=lambda x: median(afstand(x, y) for y in naer) + 0.15 * (afstand(x, midt) if midt else 0))
-                elif midt:
-                    plads[n] = min(k, key=lambda x: afstand(x, midt))
-                else:
-                    plads[n] = k[0]
+                        for m in hos.get(y, ()) if _stamme(m) != _stamme(n) and m in plads]
+                def daarlig(x):
+                    d = _fjern(median(afstand(x, y) for y in naer)) if naer else 0
+                    return d + (0.15 if naer else 1) * (_fjern(afstand(x, midt)) if midt else 0) - (x[4] if len(x) > 4 else 0)
+                plads[n] = min(k, key=daarlig)
         ud = []
         for n, l in brug.items():
             p, k = plads.get(n), self.kand.get(n) or []
