@@ -3,6 +3,7 @@
 - stamtrae.hent:    hele træet i kort form (navne, årstal, noter og bånd) og de forslag, der venter
 - stamtrae.afkobl:  fjern en forkert kobling til en kilde, og de personer der kom med den
 - stamtrae.afvis:   afvis forslag, der venter på godkendelse. Der gemmes en kopi af træet først
+- stamtrae.steder:  hvor stederne i træet ligger (til kortet)
 - stamtrae.tilfoej: nye personer, bånd og rettelser. Alt tjekkes først, og der gemmes en kopi af træet, så det kan fortrydes.
 """
 
@@ -60,7 +61,8 @@ def registrer(hass: HomeAssistant, app: App) -> None:
                                         ("soeskende", t.soeskende(pid))) if v})
             ud[pid] = d
         venter = [{k: f[k] for k in ("id", "type", "til", "rolle", "person", "kilde", "score", "grunde", "familie") if f.get(k)} for f in t.afventer()]
-        return {"version": VERSION, "rod": t.indst.get("rod", ""), "ver": t.ver, "personer": ud, "forslag": venter}
+        vielser = [{"a": f["partnere"][0], "b": f["partnere"][1], **f["gift"]} for f in t.familier.values() if f.get("gift") and len(f.get("partnere", [])) == 2]
+        return {"version": VERSION, "rod": t.indst.get("rod", ""), "ver": t.ver, "personer": ud, "vielser": vielser, "forslag": venter}
 
     async def _tilfoej(call: ServiceCall) -> dict:
         af = await _bruger(call)
@@ -152,6 +154,15 @@ def registrer(hass: HomeAssistant, app: App) -> None:
             await app.gem()
         return {"afvist": antal, "venter": len(t.afventer()), "kopi": kopi, "ver": t.ver}
 
+    async def _steder(call: ServiceCall) -> dict:
+        await _bruger(call)
+        if call.data["slaa_op"] and not app.steder.koerer and app.steder.mangler(app.trae):
+            hass.async_create_background_task(app.slaa_steder_op(), "stamtrae_steder")
+        l = app.steder.placer(app.trae)
+        return {"steder": [{k: x[k] for k in ("n", "lat", "lon", "rettet", "omtrent")} | {"antal": len(x["p"]), "kandidater": len(x["kand"])} for x in l],
+                "koerer": app.steder.koerer, "mangler": len(app.steder.mangler(app.trae)), "fejl": app.steder.fejl}
+
+    hass.services.async_register(DOMAIN, "steder", _steder, schema=vol.Schema({vol.Optional("slaa_op", default=False): bool}), supports_response=SupportsResponse.ONLY)
     hass.services.async_register(DOMAIN, "afvis", _afvis, schema=AFVIS, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "afkobl", _afkobl, schema=AFKOBL, supports_response=SupportsResponse.OPTIONAL)
     hass.services.async_register(DOMAIN, "hent", _hent, schema=vol.Schema({}), supports_response=SupportsResponse.ONLY)

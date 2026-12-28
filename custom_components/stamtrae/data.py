@@ -685,8 +685,7 @@ class Trae:
     def til_app(self) -> dict:
         return {"personer": self.personer, "familier": self.familier,
                 "forslag": [self._til_visning(f) for f in self.forslag.values()],
-                "rod": self.indst.get("rod", ""), "ver": self.ver, "log": self.log[-100:]}
-
+                "rod": self.indst.get("rod", ""), "ver": self.ver, "log": self.log[-100:], "ignoreret": self.indst.get("ignoreret", [])}
 
     @staticmethod
     def _til_visning(f: dict) -> dict:

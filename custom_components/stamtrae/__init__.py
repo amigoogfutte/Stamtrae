@@ -32,6 +32,7 @@ from .data import Trae, nyt_id
 from .folketaelling import FilFejl, Folketaellinger, hent_disse, mangler_sted
 from .hjaelp import norm_dato, tolk_soegning
 from .kilder import KILDER, Udforsker, ft_forslag, soeg_alt, tjek_kilder
+from .steder import Steder, noegle
 from .tjenester import registrer
 
 _LOGGER = logging.getLogger(__name__)
@@ -53,6 +54,7 @@ class App:
         self.laas = asyncio.Lock()
         self._venter_udforsk = None
         self.kildetjek: dict = {}
+        self.steder = Steder(self.trae.mappe)
 
     @property
     def fotomappe(self) -> Path:
@@ -60,6 +62,10 @@ class App:
 
     async def gem(self) -> None:
         await self.hass.async_add_executor_job(self.trae.gem)
+
+    async def slaa_steder_op(self) -> None:
+        """Find de steder, kortet ikke kender endnu. Kun stednavne sendes."""
+        await self.steder.hent(async_get_clientsession(self.hass), self.trae, lambda: self.hass.async_add_executor_job(self.steder.gem))
 
     async def tjek(self) -> dict:
         """Spørg alle kilder om en kendt person og husk hvem der svarede."""
@@ -496,6 +502,9 @@ class IndstillingerView(_View):
                 t.indst["notify"] = [str(x) for x in d["notify"]][:20]
             if isinstance(d.get("kilder"), dict):
                 t.indst["kilder"] = {k: bool(v) for k, v in d["kilder"].items() if k in KILDER}
+            if isinstance(d.get("ignorer"), str):  # et punkt i "Tjek træet", der er godt nok, som det er
+                l = [x for x in t.indst.get("ignoreret", []) if x != d["ignorer"]]
+                t.indst["ignoreret"] = (l if d.get("fjern") else [*l, d["ignorer"][:120]])[-500:]
             if "min_score" in d:
                 t.indst["min_score"] = max(30, min(95, int(d["min_score"] or 60)))
             await self.app.hass.async_add_executor_job(t.gem_indst)
@@ -588,6 +597,42 @@ class FotoView(_View):
         return self.json({"ok": True, "foto": navn, "ver": self.app.trae.ver})
 
 
+class StederView(_View):
+    """Stederne i træet til kortet. GET viser dem, POST slår de manglende op eller flytter ét, der er sat forkert."""
+
+    url = "/api/stamtrae/steder"
+    name = "api:stamtrae:steder"
+
+    def _svar(self) -> dict:
+        s, t = self.app.steder, self.app.trae
+        return {"steder": s.placer(t), "koerer": s.koerer, "mangler": len(s.mangler(t)), "fejl": s.fejl}
+
+    async def get(self, request: web.Request) -> web.Response:
+        return self.json(self._svar())
+
+    async def post(self, request: web.Request) -> web.Response:
+        d, s = await _json(request), self.app.steder
+        if d.get("sted"):
+            n = noegle(str(d["sted"]))
+            if n not in s.i_traeet(self.app.trae):
+                return self.json_message("Stedet findes ikke i træet", 404)
+            if d.get("nulstil"):
+                s.valgt.pop(n, None)
+            else:
+                try:
+                    lat, lon = float(d["lat"]), float(d["lon"])
+                except (KeyError, TypeError, ValueError):
+                    return self.json_message("Mangler koordinater", 400)
+                if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                    return self.json_message("Forkerte koordinater", 400)
+                s.ret(n, lat, lon)
+            await self.app.hass.async_add_executor_job(s.gem)
+        elif s.mangler(self.app.trae) and not s.koerer:
+            self.app.hass.async_create_background_task(self.app.slaa_steder_op(), "stamtrae_steder")
+            await asyncio.sleep(0)
+        return self.json(self._svar())
+
+
 class AppRedirectView(HomeAssistantView):
     """Kort adresse: /stamtrae-start → appen."""
 
@@ -606,6 +651,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         app = App(hass)
         await hass.async_add_executor_job(app.trae.load)
         await hass.async_add_executor_job(app.ft.load)
+        await hass.async_add_executor_job(app.steder.load)
         if app.trae.indst.get("motor") != MOTOR:  # søgningen er blevet bedre: prøv alle personer igen
             app.trae.tjek = {}
             app.trae.indst["motor"] = MOTOR
@@ -614,7 +660,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await hass.http.async_register_static_paths([StaticPathConfig(APP_URL, str(WWW), False)])
         for view in (TraeView(app), PersonView(app), SletView(app), AfkoblView(app), RelationView(app), GodkendView(app), NytForslagView(app),
                      UdforskView(app), SoegView(app), KildetjekView(app), FolketaellingView(app), FolketaellingFilView(app), IndstillingerView(app), ImportView(app), EksportView(app), GendanView(app),
-                     FotoView(app), AppRedirectView()):
+                     FotoView(app), StederView(app), AppRedirectView()):
             hass.http.register_view(view)
         registrer(hass, app)
 

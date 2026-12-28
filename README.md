@@ -9,9 +9,21 @@ Programmet søger selv efter dine aner på nettet og lægger alt, hvad det finde
 - **🌳 Aner**: dig ved stammen og forældre, bedsteforældre osv. opad i grenene. Grenene bliver tykkere, jo flere aner de bærer.
 - **🌿 Efterkommere**: vælg en ane som stamme og se alle efterkommerne.
 - **Klassisk**: en almindelig stamtavle med kasser, god til at printe.
+- **Vifte** (under 🌳 Aner): dine aner i en halvcirkel med en farve til hver bedsteforælder. Tomme felter med **+** viser, hvor der mangler nogen.
 - Vælg 2–9 generationer. Træk for at flytte rundt, knib eller brug musehjulet for at zoome.
 - **＋-knopperne** i enderne af grenene tilføjer en far eller mor. En **gylden knop 🍃** betyder, at der ligger forslag klar.
 - **⤓** gemmer træet som et billede (PNG).
+
+## ✨ Overblik
+
+- **✨ Overblik**: hvor mange aner du har fundet i hver generation, de næste mærkedage og det næste, du kan lede efter, med link til de rigtige kirkebøger. **🤝 Hvem er I for hinanden?** viser slægtskabet mellem to personer og vejen imellem dem.
+- **🎂 Mærkedage**: fødselsdage og bryllupsdage det næste år for de levende, dine aner eller alle i træet.
+- **🗺️ Kort**: hvor slægten blev født, døbt, gift og begravet. Skyderen viser slægten år for år, og stregerne viser, hvordan dine aner flyttede. Er der flere byer med samme navn, vælges den, der ligger nærmest familiens andre steder. Tryk på et sted for at vælge en anden.
+- **🩺 Tjek træet**: finder årstal og aldre, der ikke kan passe, mulige dubletter og personer, der ikke er markeret som afdøde. Er noget rigtigt, som det står, kan det skjules.
+- **📊 Tal**: navne, steder, erhverv, levealder, børneflokke m.m.
+- **📖 Slægtsbog**: en bog om en persons aner med viftetavle, livshistorier, fotos og kilder. Den kan udskrives eller gemmes som PDF.
+
+På hver person står slægtskabet til dig, et **livsforløb** år for år (med eller uden Danmarkshistorien) og en **📖 livshistorie**, der kan læses op. Teksterne er skrevet ud fra det, der står i træet, og der digtes ikke noget til.
 
 ## Søg overalt
 
@@ -85,11 +97,13 @@ Datoer kan skrives som `2.3.1850`, `2. marts 1850`, `1850` eller `ca. 1850`.
 
 ## Handlinger
 
-Til automationer og til hjælp udefra. Begge kræver en administrator.
+Til automationer og til hjælp udefra. De kræver en administrator.
 
 - `stamtrae.hent` giver alle personer i kort form med navne, årstal, noter og bånd.
 - `stamtrae.afkobl` fjerner en forkert kobling til en kilde og de personer, der kom med den. Med `kun_vis` ses de først.
 - `stamtrae.tilfoej` lægger nye personer, bånd og rettelser ind. Alt tjekkes først, og der gemmes en kopi af træet, som kan gendannes under ⚙️.
+- `stamtrae.afvis` afviser forslag ud fra deres id. Træet bliver ikke ændret.
+- `stamtrae.steder` viser, hvor stederne fra træet ligger på kortet, og kan slå dem op, der mangler.
 
 ## Installation
 
@@ -103,4 +117,5 @@ Til automationer og til hjælp udefra. Begge kræver en administrator.
 
 - Træet ligger i `/config/stamtrae/stamtrae.json`, og fotos ligger i `/config/stamtrae/fotos/`. Begge kommer med i Home Assistants backup.
 - Til kilderne sendes kun navn, år og sted (til WikiTree også forældrenes fornavne) på **afdøde** personer, når programmet selv søger, og højst ét opslag i sekundet pr. side. Søger du selv, sendes det, du skriver.
+- Til kortet sendes stednavnene fra træet (uden navne på personer) til OpenStreetMap, højst ét i sekundet, og svaret gemmes i `/config/stamtrae/steder.json`. Kortbilledet hentes fra CARTO.
 - »Tjek om kilderne svarer« spørger kun efter H.C. Andersen.

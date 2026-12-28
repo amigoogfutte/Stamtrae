@@ -1,6 +1,6 @@
 // Gemmer appen på enheden, så den åbner hurtigt og virker uden net.
-const CACHE = 'stamtrae-v9';
-const FILES = ['./index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const CACHE = 'stamtrae-v10';
+const FILES = ['./index.html', './viden.js', './mere.js', './leaflet/leaflet.js', './leaflet/leaflet.css', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 const SCOPE = new URL('./', self.location).pathname;
 
 self.addEventListener('install', e => {
@@ -13,7 +13,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE)) return;
-  const fraCache = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'));
+  const fraCache = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || (e.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
   const net = fetch(url.href, { cache: 'no-store', credentials: 'same-origin' }).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {}); }
     return res;

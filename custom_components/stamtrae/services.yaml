@@ -66,3 +66,12 @@ afvis:
       required: true
       selector:
         object:
+steder:
+  name: Steder på kortet
+  description: Viser, hvor stederne i træet ligger. Kun for administratorer.
+  fields:
+    slaa_op:
+      name: Slå op
+      description: Find de steder, der mangler, på OpenStreetMap. Kun stednavne sendes.
+      selector:
+        boolean:

@@ -200,6 +200,38 @@
   .linkgitter a small{ display:block; color:var(--muted); font-weight:400; font-size:11.5px; }
   .tom{ text-align:center; color:var(--muted); padding:40px 10px; }
   .tom .stor{ font-size:44px; }
+
+  /* ---------- overblik ---------- */
+  #traeVis.efterk .kunAner, #traeVis.hele .kunAner{ display:none; }
+  .toSpalter{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:0 14px; align-items:start; }
+  .frem{ display:grid; grid-template-columns:minmax(96px,34%) 1fr auto; gap:10px; align-items:center; padding:4px 0; font-size:14px; }
+  .frem span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .frem em{ font-style:normal; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums; min-width:34px; text-align:right; white-space:nowrap; }
+  .frem i{ height:9px; background:#efe6d2; border-radius:5px; overflow:hidden; } .frem b{ display:block; height:100%; background:var(--skov2); border-radius:5px; }
+  .dato{ width:46px; flex:none; text-align:center; font-size:11.5px; color:var(--muted); line-height:1.15; } .dato b{ display:block; font-family:var(--serif); font-size:20px; color:var(--txt); }
+  .skridt{ display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid #efe6d2; } .skridt:first-of-type{ border-top:0; } .skridt > div{ flex:1; min-width:0; } .skridt .ik{ width:22px; text-align:center; flex:none; }
+  a.ren{ color:inherit; text-decoration:none; } a.ren:hover{ text-decoration:underline; }
+  .nogletal{ display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:8px; margin:12px 0 4px; } .nogletal div{ background:var(--papir2); border:1px solid var(--kant); border-radius:14px; padding:10px 8px; text-align:center; }
+  .nogletal b{ display:block; font-family:var(--serif); font-size:24px; line-height:1.15; } .nogletal span{ font-size:12px; color:var(--muted); }
+  .slaegtskab{ border:0; background:none; padding:2px 0; margin-top:2px; color:var(--skov2); font-weight:700; font-size:14.5px; text-align:left; }
+  .avatar.mini{ width:26px; height:26px; font-size:10px; border-width:2px; }
+  .vej .pil{ color:var(--muted); font-size:13px; padding:1px 0 1px 18px; }
+  .historie p{ font-family:var(--serif); font-size:16px; line-height:1.55; margin:10px 0; }
+  h3 .knap{ font-family:system-ui,-apple-system,"Segoe UI",sans-serif; } .tidslinje{ border-left:2px solid var(--kant); margin-left:52px; } .tl{ position:relative; padding:4px 0 4px 26px; font-size:14.5px; line-height:1.35; min-height:28px; }
+  .tl .aar{ position:absolute; left:-54px; width:38px; text-align:right; font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums; top:6px; } .tl .ik{ position:absolute; left:-13px; top:3px; width:24px; height:24px; display:grid; place-items:center; background:var(--papir2); font-size:14px; border-radius:50%; }
+  .tl .muted{ display:block; font-size:12.5px; } .tl.danmark{ color:#6d6555; font-style:italic; } .tl.danmark b{ font-weight:500; }
+  .kortside{ position:absolute; inset:0; display:flex; flex-direction:column; } .kortside .faneblade{ margin:6px 14px 0; flex:none; } .kortramme{ position:relative; flex:1; min-height:0; } #lkort{ position:absolute; inset:0; background:#d5e6ea; z-index:0; font:inherit; }
+  .kortinfo{ position:absolute; left:12px; top:10px; z-index:2; background:rgba(255,251,242,.95); border:1px solid var(--kant); border-radius:10px; padding:5px 11px; font-size:13px; max-width:calc(100% - 80px); }
+  .kortstyr{ position:absolute; left:12px; right:12px; bottom:calc(26px + var(--bund)); max-width:520px; margin:0 auto; z-index:2; background:rgba(255,251,242,.96); border:1px solid var(--kant); border-radius:14px; padding:9px 13px; box-shadow:0 3px 14px rgba(40,30,10,.18); font-size:14px; }
+  .stedknap{ display:grid; place-items:center; border-radius:50%; background:rgba(47,107,71,.88); color:#fff; font-weight:700; font-size:13px; border:2px solid #fffdf7; box-shadow:0 1px 6px rgba(0,0,0,.35); } .stedknap.omtrent{ background:rgba(124,107,70,.88); }
+  .bog{ background:#fffdf8; border:1px solid var(--kant); border-radius:6px; padding:clamp(18px,5vw,54px); font-family:var(--serif); box-shadow:0 4px 24px rgba(40,30,10,.1); } .bog .forside{ background:none; color:inherit; box-shadow:none; text-align:center; padding:34px 0 26px; }
+  .bog .forside h1{ font-size:clamp(28px,6vw,42px); line-height:1.15; margin:8px 0; } .bog .ornament{ font-size:30px; color:var(--guld); } .bogvifte svg{ width:100%; height:auto; display:block; } .kapitel > h2{ border-bottom:2px solid var(--guld); padding-bottom:4px; margin:34px 0 10px; font-size:25px; }
+  .bogperson{ margin:16px 0 22px; line-height:1.55; } .bogperson h3{ font-size:19px; margin:0; } .bogperson h3 .muted{ font-weight:400; font-size:15px; } .bogperson p{ margin:6px 0; } .bogperson img{ float:right; width:120px; height:140px; object-fit:cover; border-radius:4px; margin:2px 0 8px 14px; } .bogperson .rolle{ color:var(--guld); font-style:italic; } .bognote{ white-space:pre-wrap; color:#5b5344; font-size:14px; } .bogkilder{ font-size:12px; color:var(--muted); }
+  @media (max-width:600px){ .vaerktoej .knap.lille{ max-width:100%; overflow:hidden; text-overflow:ellipsis; } }
+  @media print{
+    @page{ margin:18mm 16mm; }
+    html,body{ height:auto; background:#fff; } body{ display:block; overflow:visible; } header:not(.forside),#bar,#slor,#panel,#dialog,#toast,.ikkePrint{ display:none !important; } main{ overflow:visible; position:static; } .side{ max-width:none; padding:0; }
+    .bog{ border:0; box-shadow:none; padding:0; background:#fff; } .bog .forside{ padding-top:22mm; } .bogvifte{ break-after:page; } .kapitel > h2{ break-after:avoid; } .bogperson{ orphans:3; widows:3; } .bogperson h3,.bogperson .rolle{ break-after:avoid; } .bogkilder{ font-size:8.5pt; } .bogperson p{ font-size:11pt; }
+  }
 </style>
 </head>
 <body>
@@ -212,6 +244,7 @@
   <nav id="nav">
     <a href="#trae" data-r="trae">🌳 Træ</a>
     <a href="#personer" data-r="personer">👥 Personer</a>
+    <a href="#overblik" data-r="overblik">✨ Overblik</a>
     <a href="#godkend" data-r="godkend">✅ Godkend<span class="tael nul" id="taelGodkend">0</span></a>
     <a href="#udforsk" data-r="udforsk">🔎 Udforsk</a>
     <a href="#historik" data-r="historik">🕮 Historik</a>
@@ -224,6 +257,8 @@
 <div id="dialog" class="hidden"><div class="boks" id="dialogBoks"></div></div>
 <div id="toast" class="hidden"></div>
 
+<script src="viden.js"></script>
+<script src="mere.js"></script>
 <script>
 (()=>{
 "use strict";
@@ -280,7 +315,7 @@ async function hentFoto(pid){ const p=P()[pid]; if(!p||!p.foto||fotoHenter[pid]=
   try{ const r=await api(API+"/foto/"+pid); if(!r.ok) return; const b=await r.blob();
     const url=await new Promise(res=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(b); });
     fotoCache[pid]={navn:p.foto,url};
-    document.querySelectorAll('[data-foto="'+pid+'"]').forEach(el=>{ if(el.tagName==="image"){ el.setAttribute("href",url); el.style.display=""; const n=el.nextElementSibling; if(n&&n.classList.contains("init")) n.style.display="none"; } else { el.style.backgroundImage="url("+url+")"; el.textContent=""; } });
+    document.querySelectorAll('[data-foto="'+pid+'"]').forEach(el=>{ if(el.tagName==="IMG"){ el.src=url; el.style.display=""; } else if(el.tagName==="image"){ el.setAttribute("href",url); el.style.display=""; const n=el.nextElementSibling; if(n&&n.classList.contains("init")) n.style.display="none"; } else { el.style.backgroundImage="url("+url+")"; el.textContent=""; } });
   }catch(e){} }
 function avatarHtml(pid,kl){ const p=P()[pid]; const u=fotoUrl(pid);
   return '<div class="avatar '+kTil(p&&p.koen)+' '+(kl||'')+'" data-foto="'+pid+'" style="'+(u?'background-image:url('+u+')':'')+'">'+(u?'':esc(initialer(p)))+'</div>'; }
@@ -351,14 +386,16 @@ function render(nyRute){
   document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("aktiv",a.dataset.r===rute.navn));
   const m=$("main");
   if(rute.navn==="udforsk" && !nyRute && $("udfStatus")){ opdaterUdfStatus(); if(panelPid){ if(P()[panelPid]) visPanel(panelPid); else lukPanel(); } taelOp(); return; }
+  if(rute.navn!=="overblik"||nyRute) M.forlad(); else if(M.erKort()){ if(panelPid){ if(P()[panelPid]) visPanel(panelPid); else lukPanel(); } taelOp(); return; } // kortet tegner sig selv
   if(rute.navn==="trae") visTrae(nyRute);
   else { traeAktiv=false; const y=nyRute?0:m.scrollTop;
     if(rute.navn==="personer") m.innerHTML=visPersoner();
+    else if(rute.navn==="overblik") m.innerHTML=M.visOverblik(rute.arg);
     else if(rute.navn==="godkend") m.innerHTML=visGodkend();
     else if(rute.navn==="udforsk") m.innerHTML=visUdforsk();
     else if(rute.navn==="historik") m.innerHTML=visHistorik();
     else m.innerHTML=visPersoner();
-    m.scrollTop=y; bindSide(); }
+    m.scrollTop=y; bindSide(); if(rute.navn==="overblik") M.bind(m); }
   if(panelPid){ if(P()[panelPid]) visPanel(panelPid); else lukPanel(); }
   taelOp();
 }
@@ -367,7 +404,7 @@ function render(nyRute){
 let traeAktiv=false;
 let traeIndst=Object.assign({maade:"aner",stil:"trae",gen:5,rod:""}, ls.get("st_traeIndst",{}));
 if(!traeIndst.heleVist){ traeIndst.maade="hele"; traeIndst.heleVist=1; ls.set("st_traeIndst",traeIndst); } // vis hele slægten første gang
-const hele=()=>traeIndst.maade==="hele"; let findEfter="";
+const hele=()=>traeIndst.maade==="hele"; const vifteNu=()=>traeIndst.maade==="aner"&&traeIndst.stil==="vifte"; const stilNu=()=>traeIndst.stil==="vifte"&&traeIndst.maade!=="aner"?"trae":traeIndst.stil; let findEfter="";
 let view={x:0,y:0,k:1}; let verdenBoks=null; let sidstTraeNoegle="";
 function gemTraeIndst(){ ls.set("st_traeIndst",traeIndst); }
 function traeRod(){ const r=traeIndst.rod&&P()[traeIndst.rod]?traeIndst.rod:(T.rod&&P()[T.rod]?T.rod:Object.keys(P())[0]); return r||null; }
@@ -380,7 +417,7 @@ function visTrae(nyRute){
     m.innerHTML=`<div id="traeVis"><svg id="traeSvg"><g id="verden"></g></svg>
       <div class="vaerktoej" id="vaerktoej">
         <div class="segment" id="vMaade"><button data-v="hele">🌍 Hele slægten</button><button data-v="aner">🌳 Aner</button><button data-v="efterk">🌿 Efterkommere</button></div>
-        <div class="segment" id="vStil"><button data-v="trae">Træ</button><button data-v="klassisk">Klassisk</button></div>
+        <div class="segment" id="vStil"><button data-v="trae">Træ</button><button data-v="klassisk">Klassisk</button><button data-v="vifte" class="kunAner">Vifte</button></div>
         <label class="genvalg ikkeHele">Generationer <input type="range" id="vGen" min="2" max="9" step="1"><span id="vGenTal"></span></label>
         <button class="knap lille" id="vRod" title="Vælg hvem træet starter fra"></button>
       </div>
@@ -391,8 +428,8 @@ function visTrae(nyRute){
   }
   $("vGen").value=traeIndst.gen; $("vGenTal").textContent=traeIndst.gen;
   document.querySelectorAll("#vMaade button").forEach(b=>b.classList.toggle("aktiv",b.dataset.v===traeIndst.maade));
-  document.querySelectorAll("#vStil button").forEach(b=>b.classList.toggle("aktiv",b.dataset.v===traeIndst.stil));
-  $("traeVis").classList.toggle("klassisk",traeIndst.stil==="klassisk"); $("traeVis").classList.toggle("hele",hele());
+  document.querySelectorAll("#vStil button").forEach(b=>b.classList.toggle("aktiv",b.dataset.v===stilNu()));
+  $("traeVis").classList.toggle("klassisk",stilNu()!=="trae"); $("traeVis").classList.toggle("hele",hele()); $("traeVis").classList.toggle("efterk",traeIndst.maade==="efterk");
   const tom=$("tomtTrae");
   if(!rod){ tom.classList.remove("hidden"); $("verden").innerHTML="";
     tom.innerHTML=`<div class="boks"><div style="font-size:52px">🌱</div><h2>Plant dit stamtræ</h2>
@@ -455,7 +492,8 @@ const GROENNE=["#4e9a5b","#5fae62","#3f8a4f","#76b965","#2f7a45","#8cc36f","#559
 
 function tegnTrae(rod){
   const g=$("verden"); g.innerHTML="";
-  const klassisk=traeIndst.stil==="klassisk";
+  if(vifteNu()){ verdenBoks=M.vifte(rod,g,traeIndst.gen); anvendView(); return; }
+  const klassisk=stilNu()!=="trae";
   const SW=klassisk?172:150, GH=klassisk?120:178;
   const struktur=traeIndst.maade==="aner"?bygAner(rod,traeIndst.gen):bygEfterk(rod,traeIndst.gen);
   const alle=layout(struktur,SW,GH);
@@ -692,7 +730,7 @@ function tegnSlaegt(rod){
   const vis=$("traeVis"), W=vis.clientWidth||800, H=vis.clientHeight||600, hoej=H>W;
   const noegle=[T.ver,rod,hoej].join("|");
   if(noegle!==slaegtNoegle||!slaegt){ slaegt=bygSlaegt(rod,hoej?6:4,hoej?2:3); slaegtNoegle=noegle; }
-  const S=slaegt, klassisk=traeIndst.stil==="klassisk", {raek,gs,gk,lige,fams,pOff}=S;
+  const S=slaegt, klassisk=stilNu()==="klassisk", {raek,gs,gk,lige,fams,pOff}=S;
   const g=$("verden"); g.innerHTML="";
   const defs=el("defs",{},g);
   defs.innerHTML=`<linearGradient id="bark" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#4a3220"/><stop offset=".45" stop-color="#7d5636"/><stop offset=".7" stop-color="#6a4729"/><stop offset="1" stop-color="#3e2a1a"/></linearGradient>
@@ -831,7 +869,7 @@ function tilpas(fokusRod){
     if(view.k<0.3&&!ls.get("st_heleTip",0)){ ls.set("st_heleTip",1); toast("Tryk på træet eller på en generation for at komme tættere på",5000); } return; }
   let k=Math.min(W/bw, (H-top)/bh); k=Math.max(0.12,Math.min(1.25,k));
   view.k=k; view.x=W/2-((b.minX+b.maxX)/2)*k; view.y=top+(H-top)/2-((b.minY+b.maxY)/2)*k;
-  if(fokusRod && k<0.42){ k=0.55; view.k=k; view.x=W/2; view.y=H-90-230*k; } // stort træ: start ved stammen
+  if(fokusRod && k<0.42 && !vifteNu()){ k=0.55; view.k=k; view.x=W/2; view.y=H-90-230*k; } // stort træ: start ved stammen
   anvendView(); }
 function zoom(f,cx,cy){ const svg=$("traeSvg"); const W=svg.clientWidth, H=svg.clientHeight; cx=cx==null?W/2:cx; cy=cy==null?H/2:cy;
   const nk=Math.max(hele()?0.03:0.08,Math.min(3,view.k*f)); flytNr++; const f2=nk/view.k; view.x=cx-(cx-view.x)*f2; view.y=cy-(cy-view.y)*f2; view.k=nk; anvendView(); }
@@ -879,7 +917,7 @@ async function gemBillede(){
   const kopi=svg.cloneNode(true); kopi.setAttribute("xmlns",NS); kopi.setAttribute("width",W); kopi.setAttribute("height",H); kopi.setAttribute("viewBox",`${b.minX} ${b.minY} ${b.maxX-b.minX} ${b.maxY-b.minY}`);
   kopi.querySelector("#verden").removeAttribute("transform"); kopi.querySelectorAll(".fundet,.glod").forEach(x=>x.classList.remove("fundet","glod"));
   kopi.querySelectorAll("image").forEach(im=>{ if(!im.getAttribute("href")) im.remove(); });
-  const baggrund=document.createElementNS(NS,"rect"); Object.entries({x:b.minX,y:b.minY,width:b.maxX-b.minX,height:b.maxY-b.minY,fill:traeIndst.stil==="klassisk"?"#f6f1e6":"#e6f0e3"}).forEach(([a,v])=>baggrund.setAttribute(a,v));
+  const baggrund=document.createElementNS(NS,"rect"); Object.entries({x:b.minX,y:b.minY,width:b.maxX-b.minX,height:b.maxY-b.minY,fill:stilNu()!=="trae"?"#f6f1e6":"#e6f0e3"}).forEach(([a,v])=>baggrund.setAttribute(a,v));
   kopi.insertBefore(baggrund,kopi.firstChild);
   if(hele()) slaegt.gs.forEach(v=>{ const l=slaegt.linjer[v], y=slaegt.Y[v]+slaegt.rkH[v]/2, x=b.minX+40; const t=(s,dy,fs,fed,f)=>{ const e=el("text",{x,y:y+dy,"font-size":fs,"font-weight":fed?700:400,fill:f,"font-family":SERIF},kopi); e.textContent=s; };
     t(genNavn(v,traeRod()).replace("Din generation",(P()[T.rod].fornavn||"").split(" ")[0]+" og søskende m.fl."),-4,34,true,"#1f3b2c"); if(l.fra) t(l.fra===l.til?l.fra:l.fra+" – "+l.til,34,28,false,"#6f6450"); });
@@ -1209,17 +1247,16 @@ function visPanel(pid){
   const p=P()[pid]; if(!p){ lukPanel(); return; }
   const [far,mor]=farMor(pid); const fr=foraeldre(pid).filter(x=>x!==far&&x!==mor);
   const fsMatch=fsFor(pid).length;
-  const liv=[["🍼","Født",p.foedt],["💧","Døbt",p.doebt],["✝︎","Død",p.doed],["⚱︎","Begravet",p.begravet]].filter(x=>x[2]);
   const part=partnere(pid);
   const eks=p.eksterne||{};
   $("panel").innerHTML=`<div class="panelTop" style="padding-right:50px"><button class="luk" id="pLuk">✕</button>${avatarHtml(pid,"stor")}<div style="min-width:0"><h2 style="font-size:21px">${esc(navn(p))}</h2>
-      <div class="muted" style="font-size:14px">${esc(aarTekst(p))}${p.lever===true?' · lever':''}</div>${p.erhverv?`<div style="font-size:13.5px">${esc(p.erhverv)}</div>`:''}
+      <div class="muted" style="font-size:14px">${esc(aarTekst(p))}${p.lever===true?' · lever':''}</div>${p.erhverv?`<div style="font-size:13.5px">${esc(p.erhverv)}</div>`:''}${M.slaegtLinje(pid)}
       ${pid===T.rod?'<span class="maerke">⭐ Det er mig</span>':''}</div></div>
     <div class="panelIndhold">
       <div class="raekke" style="margin:12px 0"><button class="knap prim lille" data-h="ret">✏️ Ret</button><button class="knap lille" data-h="trae">🌳 Vis i træet</button>
-        <button class="knap lille" data-h="foto">📷 Foto</button><button class="knap lille" data-h="overalt">🔎 Søg overalt</button><button class="knap lille" data-h="udforsk">🌿 Find slægtninge</button></div>
+        <button class="knap lille" data-h="foto">📷 Foto</button><button class="knap lille" data-m="historie">📖 Livshistorie</button><button class="knap lille" data-h="overalt">🔎 Søg overalt</button><button class="knap lille" data-h="udforsk">🌿 Find slægtninge</button></div>
       ${fsMatch?`<div class="kort" style="background:#fff6df;border-color:#ecd39b;cursor:pointer" data-h="forslag">🍃 <b>${fsMatch} forslag</b> venter på godkendelse for ${esc((p.fornavn||"").split(" ")[0])} →</div>`:''}
-      ${liv.length?`<h3>Liv</h3><div class="liv">${liv.map(([ik,t,h])=>`<div class="ik">${ik}</div><div><b>${t}</b> ${esc(haendTekst(h))}</div>`).join("")}</div>`:''}
+      ${M.livsforloeb(pid)}
       <h3 class="raekke" style="justify-content:space-between">Familie <button class="knap lille" data-h="retFam">${retFamilie?'Færdig':'Ret bånd'}</button></h3>
       <div class="muted">Forældre</div><div>${chips([far,mor,...fr].filter(Boolean))}${!far?'<span class="chip tilfoej" data-tilf="far">＋ Far</span>':''}${!mor?'<span class="chip tilfoej" data-tilf="mor">＋ Mor</span>':''}</div>
       <div class="muted" style="margin-top:6px">Ægtefæller / partnere</div><div>${part.map(x=>{ const g=giftInfo(pid,x); return chips([x])+(g?`<span class="muted" style="font-size:12px">⚭ ${esc(haendTekst(g))}</span>`:''); }).join("")}<span class="chip tilfoej" data-tilf="partner">＋ Partner</span></div>
@@ -1235,7 +1272,7 @@ function visPanel(pid){
       <div class="raekke" style="margin-top:22px;justify-content:space-between">${pid!==T.rod?'<button class="knap lille" data-h="mig">⭐ Det er mig</button>':'<span></span>'}<button class="knap lille fare" data-h="slet">🗑 Slet person</button></div>
       <p class="muted" style="margin-top:14px">${p.af?'Tilføjet af '+esc(p.af)+' · ':''}${p.oprettet?tidSiden(p.oprettet):''}</p>
     </div>`;
-  const pn=$("panel");
+  const pn=$("panel"); M.bindPanel(pn,pid);
   $("pLuk").onclick=lukPanel;
   pn.querySelectorAll(".chip[data-pid]").forEach(c=>c.onclick=e=>{ if(e.target.dataset.fjern) return; if(traeAktiv&&rute.navn==="trae"&&hele()) findISlaegt(c.dataset.pid); aabnPanel(c.dataset.pid); });
   pn.querySelectorAll("[data-fjern]").forEach(x=>x.onclick=async e=>{ e.stopPropagation(); if(!confirm("Fjern båndet mellem "+navn(p)+" og "+navnId(x.dataset.fjern)+"? Personerne bliver i træet.")) return;
@@ -1382,6 +1419,7 @@ function visIndst(fane){
       <p><b>3. Du godkender.</b> Når du godkender, at en person er den samme, henter programmet forældre, ægtefæller og børn derfra som nye forslag. Kender WikiTree flere generationer, kan du tilføje hele grenen på én gang. Intet kommer ind uden din godkendelse, og afviste forslag kommer ikke igen.</p>
       <p><b>4. Søg overalt.</b> Under 🔎 Udforsk kan du skrive fx »Jens Hansen f. 1850 i Vildbjerg« og spørge alle kilder på én gang. Derfra kan du gå videre til Link-Lives, FamilySearch, Danish Family Search, Arkivalieronline m.fl.</p>
       <p><b>5. Læg folketællinger ind.</b> Hent dine sogne hos Rigsarkivet, og læg filerne ind under 🔎 Udforsk → 📜 Folketællinger. Så finder programmet dine aner med hele husstanden.</p>
+      <p><b>6. Se det hele samlet.</b> Under ✨ Overblik er der mærkedage, et kort over slægten, et tjek for fejl, tal og en slægtsbog, du kan udskrive. Åbn en person for at se livsforløb, livshistorie og hvordan I er i familie. Viftetavlen ligger i 🌳 Træ → Aner → Vifte.</p>
       <p><b>Del med familien:</b> Alle med en Home Assistant-bruger kan åbne <a href="${del}">${esc(del)}</a> og hjælpe med at godkende. På iPhone: åbn adressen i Safari → Del → Føj til hjemmeskærm.</p>
       <p class="muted">Version ${esc(INDST.version)} · logget ind som ${esc(INDST.mig.navn)}</p></div>`;
   }
@@ -1426,6 +1464,9 @@ document.addEventListener("click",e=>{ if(!e.target.closest(".soeg")) sRes.class
 $("indstKnap").onclick=()=>aabnIndst();
 $("logo").onclick=()=>{ traeIndst.rod=""; gemTraeIndst(); gaaTil("#trae"); };
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ if(!$("dialog").classList.contains("hidden")) lukDialog(); else lukPanel(); } });
+
+// ================= OVERBLIK, KORT, VIFTE M.M. (mere.js) =================
+const M=window.StamtraeMere({$,el,esc,hr,ls,toast,post,api,API,T:()=>T,navnId,aarTekst,datoTekst,avatarHtml,fotoUrl,aabnPanel,lukPanel,visPanel,aabnDialog,lukDialog,vaelgPerson,gaaTil,render,opdater});
 
 // ================= START =================
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
